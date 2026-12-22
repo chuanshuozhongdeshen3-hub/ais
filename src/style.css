@@ -17,6 +17,7 @@ dialog{width:680px;max-width:96vw;max-height:91vh;border:0;border-radius:16px;co
 .loginBox{padding:52px 54px;align-self:center}.loginBox h2{font-size:24px}.loginBox form{margin:26px 0}.loginBox label{margin-bottom:20px}.loginBox button{width:100%;padding:11px}.loginBox input,.loginBox select{height:45px}
 #loginError{color:#b83d45;margin:10px 0}.attachment{display:block;color:#097166;padding:5px 0;text-decoration:underline;overflow-wrap:anywhere}.reviewFile{background:#f3f8f9;padding:12px;border-radius:8px}.reviewFile input{background:#fff}.profile{border-radius:6px;background:#eef6f4;padding:12px;margin:12px 0}.subtle{color:var(--gray);font-size:12px}
 @media(max-width:740px){.entry{display:block}.intro,.loginBox{padding:24px}.intro h2{font-size:20px;margin-top:10px}.steps,.intro p{display:none}.locked #gate{padding:12px}header .tools{max-width:100%;font-size:12px}header button{padding:8px}}
+[hidden]{display:none!important}
 #printReport{display:none}
 @media print{
  @page{size:A4;margin:17mm}
