@@ -13,7 +13,7 @@ class Workflow(unittest.TestCase):
         old=app.DB
         self.addCleanup(setattr,app,'DB',old)
         app.DB=Path(tmp.name)/'test.sqlite'
-        app.init(empty=True)
+        app.init(empty=True,provision=False)
         self.db=app.connect()
         self.addCleanup(self.db.close)
         self.fields=dict(name='测试助手',version='1',owner='白',department='开发',model='模型',scenario='摘要')
@@ -119,4 +119,3 @@ class Workflow(unittest.TestCase):
 
 
 if __name__=='__main__':unittest.main()
-

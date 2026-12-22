@@ -4,34 +4,40 @@ const pages=['工作台','应用档案','安全评估','风险整改','上线审
 const tips=['跟踪应用版本、评估风险与上线进度','按应用与版本独立登记，提交后锁定资料','查看待评估任务及历次评分','按应用查看问题、截止日期与复核结果','审批通过后进入备案核对，退回时须填写整改期限','登记材料索引与办理结果，核对后记录上线','按各版本最近一次评估计算，未评分版本不计入分布','按写入顺序倒序显示全部岗位的操作']
 const paths=['M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z','M2 6h8l2 2h10v12H2zM3 6V4h7l2 2','M12 2 21 6v6q-1 6-9 10-8-4-9-10V6ZM8 12l3 3 5-6','M12 3 2 21h20ZM12 9v5m0 3v.2','M4 4h16v16H4zM8 12l3 3 6-7','M5 3h14v18H5zM9 8h6m-6 4h6m-6 4h3','M3 3v18h18M8 17v-6m5 6V5m5 12V8','M3 12a9 9 0 1 0 2-6L3 9M3 4v5h5m4-2v6l4 2']
 let data,page=0,shown=[],toastTimer
-const dlg=$('dialog'),role=$('#role'),statusBox=$('#status'),search=$('#search')
+const dlg=$('dialog'),statusBox=$('#status'),search=$('#search')
 const options=arr=>arr.map(x=>`<option>${esc(x)}</option>`).join('')
 const tag=x=>`<span class="tag ${({'高风险':'red','待整改':'red','中风险':'orange','待审批':'orange','办理中':'orange','草稿':'grey','较低风险':'blue','待评估':'blue','待复评':'blue','待备案':'blue'})[x]||''}">${esc(x)}</span>`
 const latest=(t,id)=>data[t].find(x=>x.app_id===id)
 const acts=a=>Object.keys(data.rules).filter(k=>data.rules[k][1].includes(a.status))
-const myActs=a=>acts(a).filter(k=>data.rules[k][0]===role.value)
+const myActs=a=>acts(a).filter(k=>data.rules[k][0]===data.user.role)
 const info=(title,text)=>`<div><div class="hint">${title}</div><div class="note">${esc(text)}</div></div>`
 function toast(s){$('#toast').textContent=s;$('#toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#toast').hidden=true,3200)}
 async function refreshData(id){
  try {
  const res=await fetch('/api')
+ if(res.status===401){lock();return}
  if(!res.ok)throw Error()
  data=await res.json()
- if(!role.value) role.innerHTML=options(data.roles)
+ $('#account').textContent=data.user.role+' · '+data.user.name
+ $('#account').title='点击修改密码'
+ document.body.classList.remove('locked')
  data.apps.sort((a,b)=>b.updated.localeCompare(a.updated)||b.id-a.id)
  paint()
  if(id) detail(id)
  }catch(e){console.error(e);toast('读取失败，请检查服务后刷新')}
 }
-function go(p,st=''){page=p;search.value='';paint(st)}
+function go(p,st=''){page=p;search.value='';$('#department').value='';paint(st)}
 function paint(st=statusBox.value){
  $('nav').innerHTML=pages.map((p,i)=>`<button onclick="go(${i})" class="${page===i?'active':''}"><svg viewBox="0 0 24 24"><path d="${paths[i]}"/></svg>${p}</button>`).join('')
  $('#crumb').textContent=$('h1').textContent=pages[page]
  $('#desc').textContent=tips[page]
- $('#actions').innerHTML='<button onclick="downloadCSV()">↓　导出台账</button>'+(role.value===data.roles[0]?'<button class="primary" onclick="edit(0,0)">＋　登记应用</button>':'')
- $('#charts').innerHTML=[0,6].includes(page)?charts():''
+ $('#actions').innerHTML='<button onclick="downloadCSV()">↓　导出台账</button>'+(data.user.role===data.roles[0]?'<button class="primary" onclick="edit(0,0)">＋　登记应用</button>':'')
+ $('#charts').innerHTML=[0,6].includes(page)?charts()+(page===6?analysisPanel():''):''
  $('#listtitle').textContent=['最近更新','全部版本','评估与复评','整改跟踪','审批跟踪','办理与上线','评分明细','操作流水'][page]
- statusBox.innerHTML='<option value="">全部状态</option><option value="我的待办">我的待办</option>'+options([...new Set(data.apps.map(a=>a.status))])
+ statusBox.innerHTML='<option value="">全部状态</option><option>我的待办</option><option>逾期待整改</option>'+options([...new Set(data.apps.map(a=>a.status))])
+ const prev=$('#department').value
+ $('#department').innerHTML='<option value="">全部部门</option>'+options([...new Set(data.apps.map(a=>a.department))])
+ $('#department').value=prev
  statusBox.value=st
  statusBox.hidden=page===7
  draw()
@@ -41,7 +47,7 @@ function charts(){
  const vals=[['登记版本',apps.length,1,'','▦'],['我的待办',apps.filter(a=>myActs(a).length).length,1,'我的待办','◷'],['待整改',apps.filter(a=>a.status==='待整改').length,3,'待整改','△'],['已上线',apps.filter(a=>a.status==='已上线').length,5,'已上线','✓']]
  if(page===6){
  const pct=(x,y)=>y?(x/y*100).toFixed(1)+'%':'—'
- vals.splice(0,4,['已评版本',n,6,'','▦'],['最近评估通过率',pct(rs.filter(r=>r.score>=80&&!r.veto).length,n),6,'','✓'],['整改轮次办结率',pct(data.issues.filter(i=>i.closed).length,data.issues.length),3,'','◷'],['逾期待整改',data.issues.filter(i=>!i.closed&&!i.reply&&i.due<data.today).length,3,'待整改','△'])
+ vals.splice(0,4,['已评版本',n,6,'','▦'],['最近评估通过率',pct(rs.filter(r=>r.score>=80&&!r.veto).length,n),6,'','✓'],['整改轮次办结率',pct(data.issues.filter(i=>i.closed).length,data.issues.length),3,'','◷'],['逾期待整改',data.issues.filter(i=>!i.closed&&!i.reply&&i.due<data.today).length,3,'逾期待整改','△'])
  }
  let sum=0,parts=[],legend=''
  ;['低风险','较低风险','中风险','高风险'].forEach((level,i)=>{
@@ -59,17 +65,20 @@ function charts(){
 function draw(){
  const log=page===7,q=search.value.trim().toLowerCase(),s=statusBox.value
  const head=log?['应用版本','执行岗位','操作','结果','时间','详情']:['应用名称 / 版本','所属部门','负责人','评估结果','当前状态',page===3?'整改期限':page===5?'备案情况':'最近更新','操作']
- shown=[log?['应用','版本','执行岗位','操作','结果','时间','说明']:['应用','版本','部门','负责人','使用模型','应用场景','评分','风险','当前状态','最近整改期限','备案结果','备案编号','材料索引','最近更新',...data.dims]]
+ shown=[log?['应用','版本','执行岗位','账号','操作','结果','时间','说明','附件']:['应用','版本','部门','负责人','使用模型','应用场景','评分','风险','当前状态','最近整改期限','备案结果','备案编号','材料索引','最近更新',...data.dims]]
  const rows=(log?data.events:data.apps).map(rec=>{
  const a=log?data.apps.find(x=>x.id===rec.app_id):rec
  const r=latest('reviews',a.id),i=latest('issues',a.id),f=latest('filings',a.id)
+ if($('#department').value&&a.department!==$('#department').value)return ''
  const mine=myActs(a)
- if(!log&&(![true,true,r||a.status==='待评估',i,a.status==='待审批'||data.events.some(e=>e.app_id===a.id&&['批准','退回'].includes(e.action)),f||a.status==='待备案',r][page]||(s==='我的待办'?!mine.length:s&&s!==a.status)))return ''
- if(![a.name,a.department,a.owner,a.model,a.version,f?.number,log?rec.note:''].join(' ').toLowerCase().includes(q))return ''
- shown.push(log?[a.name,a.version,rec.role,rec.action,rec.target,rec.created,rec.note]:[a.name,a.version,a.department,a.owner,a.model,a.scenario,r?.score,r?.level,a.status,i?.due,f?.kind,f?.number,f?.material,a.updated,...(r?JSON.parse(r.scores):Array(6).fill(''))])
+ const inPage=[true,true,r||a.status==='待评估',i,a.status==='待审批'||data.events.some(e=>e.app_id===a.id&&['批准','退回'].includes(e.action)),f||a.status==='待备案',r][page]
+ const matches=s==='我的待办'?mine.length:s==='逾期待整改'?i&&!i.closed&&!i.reply&&i.due<data.today:!s||s===a.status
+ if(!log&&(!inPage||!matches))return ''
+ if(![a.name,'AI-'+String(a.id).padStart(4,'0'),a.department,a.owner,a.model,a.version,f?.number,log?rec.note:''].join(' ').toLowerCase().includes(q))return ''
+ shown.push(log?[a.name,a.version,rec.role,rec.actor||"样例或旧版",rec.action,rec.target,rec.created,rec.note,data.materials.find(f=>f.event_id===rec.id)?.name]:[a.name,a.version,a.department,a.owner,a.model,a.scenario,r?.score,r?.level,a.status,i?.due,f?.kind,f?.number,f?.material,a.updated,...(r?JSON.parse(r.scores):Array(6).fill(''))])
  const title=`<td><b>${esc(a.name)}</b><div class="sub">AI-${String(a.id).padStart(4,'0')}　${esc(a.version)}</div></td>`
  const extra=page===3?i.due+(i.closed?' · 已复评':i.reply?' · 已回复':i.due<data.today?' · 逾期':''):page===5?esc(f?.number||f?.kind||'待登记'):a.updated.slice(0,16)
- return `<tr onclick="detail(${a.id})">${title}${log?`<td>${rec.role}</td><td>${rec.action}</td><td>${tag(rec.target)}</td><td>${rec.created}</td>`:`<td>${esc(a.department)}</td><td>${esc(a.owner)}</td><td>${r?r.score+'　'+tag(r.level):'—'}</td><td>${tag(a.status)}</td><td>${extra}</td>`}<td><button class="link">${log?'查看':mine[0]||'详情'} ›</button></td></tr>`
+ return `<tr onclick="detail(${a.id})">${title}${log?`<td>${rec.role}<div class="sub">${esc(rec.actor||"样例或旧版")}</div></td><td>${rec.action}</td><td>${tag(rec.target)}</td><td>${rec.created}</td>`:`<td>${esc(a.department)}</td><td>${esc(a.owner)}</td><td>${r?r.score+'　'+tag(r.level):'—'}</td><td>${tag(a.status)}</td><td>${extra}</td>`}<td><button class="link">${log?'查看':mine[0]||'详情'} ›</button></td></tr>`
  }).join('')
  $('#table').innerHTML=`<table><thead><tr>${head.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table>`+(rows?'':'<div class="empty">没有匹配记录，请更换筛选条件或登记应用。</div>')
  $('#count').textContent='共 '+(shown.length-1)+' 条记录'
@@ -83,19 +92,19 @@ function modal(title,body){
  if(!dlg.open)dlg.showModal()
  dlg.scrollTop=0
 }
-function switchRole(who,id){role.value=who;paint();detail(id)}
+
 function detail(id){
  const a=data.apps.find(x=>x.id===id),r=latest('reviews',id),i=latest('issues',id),f=latest('filings',id)
  const next=acts(a),who=next.length?data.rules[next[0]][0]:''
  const actions=next.map(k=>`<button class="${['修改','退回'].includes(k)?'':'primary'}" onclick="edit(${id},${Object.keys(data.rules).indexOf(k)})">${k==='提交'?'提交评估':k}</button>`).join('')
  modal(esc(a.name),`<div class="row" style="margin:12px 0">${tag(a.status)}<button class="link" onclick="window.print()">打印档案</button></div>
- <div class="callout row">${who?(who===role.value?actions:`<span>下一步由${who}处理</span><button onclick="switchRole('${who}',${id})">切换至${who}</button>`):'已完成上线登记，档案只读。'}</div>
+ <div class="callout row">${who?(who===data.user.role?actions:`<span>下一步由${who}处理</span><button onclick="signOut('${who}',${id})">登录${who}</button>`):'已完成上线登记，档案只读。'}</div>
  <div class="grid">${info('版本',a.version)}${info('使用模型',a.model)}${info('所属部门',a.department)}${info('负责人',a.owner)}</div>${info('应用场景',a.scenario)}
  ${i&&!i.closed?`<div class="panel">${info('整改要求 · 截至 '+i.due,i.reason)}${i.reply?info('整改回复',i.reply):''}</div>`:''}
  ${f?`<div class="panel">${info('备案结果 · '+f.kind+' '+(f.number||''),f.material)}</div>`:''}
  ${r?'<h3>评估明细</h3>':''}
  ${data.reviews.filter(x=>x.app_id===id).map(x=>`<div class="panel"><div class="row"><b>${x.score} 分　${tag(x.level)} ${x.veto?'关键项否决':''}</b><span class="hint">${x.created}</span></div><div class="grid">${JSON.parse(x.scores).map((v,j)=>`<div>${data.dims[j]}　<b>${v}</b></div>`).join('')}</div>${info('评估意见',x.note)}</div>`).join('')}
- <h3>操作记录</h3>${data.events.filter(e=>e.app_id===id).map(e=>`<div class="log"><div class="row"><b>${e.role} · ${e.action} → ${e.target}</b><span class="hint">${e.created}</span></div><div class="note">${esc(e.note)}</div></div>`).join('')}`)
+ <h3>操作记录</h3>${data.events.filter(e=>e.app_id===id).map(e=>`<div class="log"><div class="row"><b>${e.role} · ${esc(e.actor||"样例或旧版")} · ${e.action} → ${e.target}</b><span class="hint">${e.created}</span></div><div class="note">${esc(e.note)}</div>${fileLink(e.id)}</div>`).join('')}`)
 }
 function edit(id,idx){
  const action=Object.keys(data.rules)[idx],a=data.apps.find(x=>x.id===id)
@@ -111,8 +120,9 @@ function edit(id,idx){
  html+=area('note',({'评估':'评估依据与整改建议','整改':'整改措施与材料索引','批准':'审批意见','退回':'退回原因与整改要求','上线':'上线说明与发布记录'})[action])
  if(['评估','退回'].includes(action))html+=`<label id="deadline">整改截止日<input type="date" min="${data.today}" name="due" required></label>`
  }
- modal(action+(a?' · '+esc(a.name):'应用'),`<form><p class="hint">操作岗位　${role.value}　｜　所有显示项均为必填</p>${html}<div id="error" role="alert"></div><div class="foot"><button type="button" onclick="${a?'detail('+id+')':'dlg.close()'}">取消</button><button class="primary" type="submit">确认${action}</button></div></form>`)
- const form=$('form')
+ if(['评估','整改','备案'].includes(action))html+='<label class="reviewFile">佐证材料（可选）<input type="file" id="evidence" accept=".pdf,.png,.jpeg,.jpg"><span class="subtle">单份 PDF、PNG 或 JPEG，最多 5 MB。提交后与该次操作一并归档。</span></label>'
+ modal(action+(a?' · '+esc(a.name):'应用'),`<form><p class="hint">操作岗位　${data.user.role}　｜　除附件外均为必填</p>${html}<div id="error" role="alert"></div><div class="foot"><button type="button" onclick="${a?'detail('+id+')':'dlg.close()'}">取消</button><button class="primary" type="submit">确认${action}</button></div></form>`)
+ const form=$('dialog form')
  function fields(){
  const obj=Object.fromEntries(new FormData(form))
  if(action==='评估'){
@@ -135,17 +145,112 @@ function edit(id,idx){
  form.oninput=preview;preview()
  form.onsubmit=async e=>{
  e.preventDefault()
- const payload={...fields(),id,revision:a?.revision,action,role:role.value}
- const btn=$('form .primary');btn.disabled=true
+ const payload={...fields(),id,revision:a?.revision,action,operator:data.user.name}
+ const btn=$('dialog form .primary');btn.disabled=true
  try{
- const res=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)})
- const out=await res.json()
- if(!res.ok){$('#error').textContent=out.error||'提交失败，请刷新';return}
+ const file=$('#evidence')?.files[0]
+ if(file)payload.attachment=await attachment(file)
+ const out=await post('/api',payload)
+ if(!out)return
  dlg.close();await refreshData(out.id)
- }catch{$('#error').textContent='服务连接异常，请刷新核对状态'}finally{btn.disabled=false}
+ }catch(err){if($('#error'))$('#error').textContent=err.message}finally{btn.disabled=false}
  }
 }
-role.onchange=()=>paint()
+const login=$('#login')
+let resumeId=null
+function lock(message='请选择你的业务岗位'){
+ dlg.close();document.body.classList.add('locked')
+ data=null;shown=[];page=0;search.value='';statusBox.value=''
+ for(const id of ['inner','charts','table','actions','account','count'])$('#'+id).replaceChildren()
+ $('#prompt').textContent=message
+ $('#loginError').textContent=''; login.elements.password.value=''
+}
+async function post(path,payload={}){
+ const res=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)})
+ if(res.status===401){lock('登录已失效，请重新登录');return null}
+ const out=await res.json()
+ if(!res.ok)throw Error(out.error||'操作未完成，请刷新后重试')
+ return out
+}
+login.onsubmit=async e=>{
+ e.preventDefault()
+ const submit=login.querySelector('button')
+ submit.disabled=true;$('#loginError').textContent=''
+ try{
+  await post('/login',Object.fromEntries(new FormData(login)))
+  login.elements.password.value=''
+  await refreshData(resumeId);resumeId=null
+ }catch(err){$('#loginError').textContent=err.message}
+ finally{submit.disabled=false}
+}
+async function signOut(nextRole,id){
+ const next=data.roles.indexOf(nextRole)
+ try{
+  await post('/logout');resumeId=id||null
+  lock(next<0?'已退出，选择账号后重新登录':'请以'+nextRole+'身份登录，继续处理当前版本')
+  if(next>=0)login.elements.name.selectedIndex=next
+  login.elements.password.focus()
+ }catch(err){if(dlg.open)dlg.close();toast('退出失败，请检查本机服务')}
+}
+function passwordForm(){
+ modal('我的账号',`<div class="profile">${esc(data.user.name)}　·　${data.user.role}</div>
+ <form><label>原密码<input name="old" type="password" required autocomplete="current-password"></label>
+ <label>新密码<input name="password" type="password" required minlength="10" maxlength="128" autocomplete="new-password"></label>
+ <label>确认新密码<input name="repeat" type="password" required autocomplete="new-password"></label>
+ <p class="hint">设置 10 至 128 位新密码，请自行妥善保管。保存后本账号需重新登录。</p>
+ <div id="error"></div><button class="primary">保存密码</button></form>`)
+ $('dialog form').onsubmit=async e=>{
+  e.preventDefault()
+  const fields=Object.fromEntries(new FormData(e.target))
+  if(fields.password!==fields.repeat){$('#error').textContent='两次输入不一致';return}
+  try{if(await post('/password',{...fields,operator:data.user.name}))lock('密码已修改，请重新登录')}
+  catch(err){$('#error').textContent=err.message}
+ }
+}
+async function attachment(file){
+ if(file.size>5*1024*1024||!file.size)throw Error('附件不能为空且不得超过 5 MB')
+ const body=await new Promise((ok,fail)=>{
+  const reader=new FileReader()
+  reader.onload=()=>ok(reader.result.split(',')[1])
+  reader.onerror=()=>fail(Error('无法读取附件，请重新选择'))
+  reader.readAsDataURL(file)
+ })
+ return {name:file.name,body}
+}
+function fileLink(id){
+ const f=data.materials.find(x=>x.event_id===id)
+ return f?`<a class="attachment" href="/materials/${id}" download>下载材料　${esc(f.name)} · ${Math.ceil(f.size/1024)} KB</a>`:''
+}
+function analysisPanel(){
+ const groups=new Map()
+ for(const a of data.apps){
+  const r=latest('reviews',a.id)
+  if(!groups.has(a.department))groups.set(a.department,{total:0,reviewed:0,passed:0,open:0})
+  const g=groups.get(a.department);g.total++
+  if(r){g.reviewed++;if(!r.veto&&r.score>=80)g.passed++}
+  if(a.status==='待整改')g.open++
+ }
+ const bars=[...groups].sort((a,b)=>b[1].open-a[1].open||b[1].total-a[1].total)
+ return `<section class="panel" style="padding:18px 22px;margin-bottom:18px"><div class="row"><h3>部门评估进度</h3><span class="hint">点击部门查看应用档案</span></div><div style="overflow:auto"><table><thead><tr><th>部门</th><th>登记</th><th>已评估</th><th>待整改</th><th>最近评估通过率</th></tr></thead><tbody>${bars.map(([d,g],i)=>{
+ const pct=g.reviewed?Math.round(1000*g.passed/g.reviewed)/10:null
+ return `<tr><td><button class="link" data-dept="${esc(d)}" onclick="deptFilter(this)">${esc(d)} ›</button></td><td>${g.total}</td><td>${g.reviewed}</td><td>${g.open}</td><td><div class="flex"><div class="bar"><div style="width:${pct||0}%"></div></div>${pct===null?'—':pct+'%'}</div></td></tr>`
+ }).join('')}</tbody></table></div></section>`
+}
+function deptFilter(btn){
+ go(1);$('#department').value=btn.dataset.dept;draw()
+}
+
+$('#department').onchange=draw
+// 打印独立文档，避免长对话框滚动时被浏览器裁切。
+window.addEventListener('beforeprint',()=>{
+ if(!dlg.open||$('dialog form'))return
+ const paper=document.createElement('section')
+ paper.id='printReport'
+ paper.innerHTML='<div class="paperTitle">知衡　/　应用安全评估与备案档案</div>'+$('#inner').innerHTML
+ paper.querySelectorAll('button,.callout').forEach(node=>node.remove())
+ document.body.append(paper)
+})
+window.addEventListener('afterprint',()=>$('#printReport')?.remove())
 search.oninput=statusBox.onchange=draw
 refreshData()
 

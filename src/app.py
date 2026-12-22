@@ -1,5 +1,10 @@
 """单机版生成式 AI 应用安全评估与备案台账。仅依赖 Python 标准库。"""
 import argparse
+from http.cookies import CookieError, SimpleCookie
+from urllib.parse import quote
+import re
+import accounts
+import materials
 import datetime as dt
 import json
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -44,7 +49,7 @@ def rating(scores, veto):
     return total, level, total>=80 and not veto
 
 
-def change(db, data, now=None):
+def change(db, data, now=None, *, actor=None):
     """调用方在事务中执行。版本号防止多页面重复提交。"""
     action, role = data.get('action'),data.get('role')
     require(action in RULES and role==RULES[action][0], '当前岗位不能执行这项操作')
@@ -102,13 +107,19 @@ def change(db, data, now=None):
         db.execute('INSERT INTO issues(app_id,reason,due) VALUES(?,?,?)',(aid,note,due))
         note+='｜截至 '+due
     db.execute('UPDATE apps SET status=?,updated=?,revision=revision+1 WHERE id=?',(status,now,aid))
-    db.execute('INSERT INTO events(app_id,role,action,note,target,created) VALUES(?,?,?,?,?,?)',(aid,role,action,note,status,now))
+    event=db.execute('INSERT INTO events(app_id,role,action,note,target,created,actor) VALUES(?,?,?,?,?,?,?)',
+                     (aid,role,action,note,status,now,actor))
+    if 'attachment' in data:
+        require(action in ('评估','整改','备案'),'当前操作不支持附件')
+        materials.save(db,event.lastrowid,data['attachment'])
     return aid
 
 
 def snapshot(db):
     data={t:[dict(r) for r in db.execute('SELECT * FROM '+t+' ORDER BY rowid DESC')]
           for t in ('apps','reviews','issues','filings','events')}
+    data['materials']=[dict(r) for r in db.execute(
+        'SELECT event_id,name,length(body) AS size FROM materials ORDER BY event_id DESC')]
     return dict(data,roles=ROLES,rules=RULES,weights=WEIGHTS,dims=DIMENSIONS,
                 today=dt.date.today().isoformat())
 
@@ -154,12 +165,16 @@ def seed(db):
         if target=='已上线': step('上线',note='已完成上线核对，演示环境')
 
 
-def init(empty=False):
+def init(empty=False, *, provision=True):
     db=connect()
     try:
         db.executescript((ASSETS/'schema.sql').read_text(encoding='utf8'))
         with db:
             db.execute('BEGIN IMMEDIATE')
+            if not any(r['name']=='actor' for r in db.execute('PRAGMA table_info(events)')):
+                db.execute('ALTER TABLE events ADD COLUMN actor TEXT REFERENCES accounts(name)')
+            if provision:
+                accounts.init_users(db,ROLES)
             if not empty and not db.execute('SELECT 1 FROM apps').fetchone():
                 seed(db)
     finally:
@@ -167,52 +182,105 @@ def init(empty=False):
 
 
 class Handler(BaseHTTPRequestHandler):
-    def reply(self,body,code=200,kind='application/json'):
+    def reply(self,body,code=200,kind='application/json',headers=None):
         if not isinstance(body,bytes):
             body=json.dumps(body,ensure_ascii=False).encode()
         self.send_response(code)
-        self.send_header('Content-Type',kind+'; charset=utf-8')
+        self.send_header('Content-Type',kind+('; charset=utf-8' if kind!='application/octet-stream' else ''))
         self.send_header('Cache-Control','no-store')
+        self.send_header('X-Content-Type-Options','nosniff')
+        self.send_header('X-Frame-Options','DENY')
         self.send_header('Content-Length',str(len(body)))
+        for key,value in (headers or {}).items():
+            self.send_header(key,value)
         self.end_headers()
         self.wfile.write(body)
 
     def local(self):
         return self.headers.get('Host') in [f'{h}:{self.server.server_port}' for h in ['127.0.0.1','localhost']]
 
+    def session_token(self):
+        cookies=SimpleCookie()
+        try:
+            cookies.load(self.headers.get('Cookie',''))
+        except CookieError:
+            return ''
+        key='zh_'+str(self.server.server_port)
+        return cookies[key].value if key in cookies else ''
+
+    def session_headers(self,token):
+        key='zh_'+str(self.server.server_port)
+        return {'Set-Cookie':f'{key}={token}; Path=/; HttpOnly; SameSite=Strict; Max-Age={accounts.MAX_AGE if token else 0}'}
+
     def do_GET(self):
-        if not self.local(): return self.reply({},403)
-        if self.path=='/api':
-            db=connect()
-            try:
-                db.execute('BEGIN')
-                self.reply(snapshot(db))
-            finally: db.close()
-        elif self.path in ['/','/ui.js','/style.css']:
-            fn=self.path[1:] or 'index.html'
-            self.reply((ASSETS/fn).read_bytes(),kind={'/':'text/html','/ui.js':'text/javascript','/style.css':'text/css'}[self.path])
-        else: self.reply({},404)
+        if not self.local():
+            return self.reply({},403)
+        static={'/':('index.html','text/html'),'/ui.js':('ui.js','text/javascript'),'/style.css':('style.css','text/css')}
+        if self.path in static:
+            fn,kind=static[self.path]
+            return self.reply((ASSETS/fn).read_bytes(),kind=kind)
+        download=re.fullmatch(r'/materials/([0-9]{1,15})',self.path)
+        if not download and self.path!='/api':
+            return self.reply({},404)
+        db=connect()
+        try:
+            db.execute('BEGIN')
+            user=accounts.current(db,self.session_token())
+            if not user:
+                return self.reply({'error':'请先登录'},401)
+            if download:
+                row=db.execute('SELECT name,body FROM materials WHERE event_id=?',(download[1],)).fetchone()
+                if not row:
+                    return self.reply({},404)
+                disposition="attachment; filename*=UTF-8''"+quote(row['name'],safe='')
+                return self.reply(row['body'],kind='application/octet-stream',
+                                  headers={'Content-Disposition':disposition})
+            self.reply(dict(snapshot(db),user=user))
+        finally:
+            db.close()
 
     def do_POST(self):
-        if not self.local() or self.path!='/api' or self.headers.get('Content-Type')!='application/json' or self.headers.get('Origin')!='http://'+self.headers.get('Host',''):
+        if (not self.local() or self.path not in ['/api','/login','/logout','/password']
+                or self.headers.get('Content-Type')!='application/json'
+                or self.headers.get('Origin')!='http://'+self.headers.get('Host','')):
             return self.reply({},403)
         db=connect()
         try:
             size=int(self.headers.get('Content-Length',0))
-            require(0<size<=32768,'请求大小不正确')
+            limit=7*1024*1024 if self.path=='/api' else 8192
+            require(0<size<=limit,'请求过大或格式错误，请检查附件')
             data=json.loads(self.rfile.read(size))
             require(isinstance(data,dict),'请求格式错误')
+            token=self.session_token()
+            headers={}
+            result={'ok':True}
             with db:
                 db.execute('BEGIN IMMEDIATE')
-                aid=change(db,data)
-            self.reply({'id':aid})
+                if self.path=='/login':
+                    new=accounts.login(db,data.get('name'),data.get('password'),token)
+                    headers=self.session_headers(new)
+                elif self.path=='/logout':
+                    accounts.logout(db,token)
+                    headers=self.session_headers('')
+                else:
+                    user=accounts.current(db,token)
+                    if not user:
+                        return self.reply({'error':'请重新登录'},401)
+                    require(data.get('operator')==user['name'],'当前账号已变更，请刷新后操作')
+                    if self.path=='/password':
+                        accounts.change_password(db,user['name'],data.get('old'),data.get('password'))
+                        headers=self.session_headers('')
+                    else:
+                        result={'id':change(db,dict(data,role=user['role']),actor=user['name'])}
+            self.reply(result,headers=headers)
         except sqlite3.IntegrityError:
             self.reply({'error':'应用名称与版本组合或备案编号已存在'},409)
-        except (ValueError,TypeError,sqlite3.ProgrammingError,OverflowError) as e:
-            self.reply({'error':str(e) if isinstance(e,ValueError) else '输入格式错误'},400)
+        except (ValueError,TypeError,sqlite3.ProgrammingError,OverflowError,RecursionError) as e:
+            self.reply({'error':str(e) if type(e) is ValueError else '输入格式错误'},400)
         except sqlite3.OperationalError:
             self.reply({'error':'数据库暂不可写，请检查目录权限并重试'},503)
-        finally: db.close()
+        finally:
+            db.close()
 
 
 if __name__=='__main__':

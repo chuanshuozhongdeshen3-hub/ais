@@ -1,7 +1,15 @@
 <!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>知衡 · AI 安全评估与备案台账</title><link rel="icon" href="data:,"><link rel="stylesheet" href="style.css">
-<aside><div class="brand"><svg width="36" height="40" viewBox="0 0 36 40" fill="none"><path d="M18 2 34 8V19Q34 30 18 38Q2 30 2 19V8Z" fill="#58dbbc"/><path d="m10 19 5 5 11-12" stroke="#103442" stroke-width="4"/></svg>知衡 <small>AI</small></div><div class="muted">安全评估与备案台账</div><nav></nav><footer>单机演示版　·　v1.0<br>仅使用模拟资料</footer></aside>
-<main><header><div>管理中心　 /　 <b id="crumb"></b></div><div class="tools"><button onclick="refreshData()">↻　刷新</button><span>演示岗位</span><select id="role"></select></div></header>
+<body class="locked"><section id="gate">
+<div class="entry"><div class="intro"><div class="brand"><svg width="38" height="42" viewBox="0 0 36 40"><path d="M18 2 34 8V19Q34 30 18 38Q2 30 2 19V8Z" fill="#58dbbc"/><path d="m10 19 5 5 11-12" fill="none" stroke="#103442" stroke-width="4"/></svg>知衡 <small>AI</small></div>
+<h2>生成式 AI 应用<br>安全评估与备案台账</h2><p>从版本送审到上线归档，逐轮记录风险判断与整改依据。</p>
+<div class="steps">01　应用登记与评估<br>02　风险整改与审批<br>03　备案核对与上线</div></div>
+<div class="loginBox"><h2>登录工作台</h2><p class="hint" id="prompt">请选择你的业务岗位</p>
+<form id="login"><label>岗位账号<select name="name"><option value="owner">应用负责人　owner</option><option value="review">安全评估员　review</option><option value="approve">审批负责人　approve</option><option value="filing">备案专员　filing</option></select></label>
+<label>密码<input name="password" type="password" required maxlength="128" autocomplete="current-password" placeholder="输入账号密码"></label>
+<div id="loginError" role="alert"></div><button class="primary" type="submit">登录</button></form>
+<div class="hint">初始密码见安装与使用手册第 1 页。<br>本机演示环境，请使用模拟资料。</div></div></div></section><aside><div class="brand"><svg width="36" height="40" viewBox="0 0 36 40" fill="none"><path d="M18 2 34 8V19Q34 30 18 38Q2 30 2 19V8Z" fill="#58dbbc"/><path d="m10 19 5 5 11-12" stroke="#103442" stroke-width="4"/></svg>知衡 <small>AI</small></div><div class="muted">安全评估与备案台账</div><nav></nav><footer>本机版　·　v2.0<br>仅使用模拟资料</footer></aside>
+<main><header><div>管理中心　 /　 <b id="crumb"></b></div><div class="tools"><button onclick="refreshData()">↻　刷新</button><button id="account" onclick="passwordForm()"></button><button onclick="signOut()">退出</button></div></header>
 <article><section class="title"><div><h1></h1><div id="desc"></div></div><div id="actions"></div></section><div id="charts"></div>
-<section class="panel"><section class="filters"><h3 id="listtitle"></h3><div class="tools"><input id="search" placeholder="搜索应用、负责人、部门、编号"><select id="status"></select></div></section><div id="table"></div><section id="count"></section></section></article></main>
+<section class="panel"><section class="filters"><h3 id="listtitle"></h3><div class="tools"><input id="search" placeholder="搜索应用、负责人、部门、编号"><select id="department" aria-label="部门"></select><select id="status"></select></div></section><div id="table"></div><section id="count"></section></section></article></main>
 <dialog><div id="inner"></div></dialog><div id="toast" hidden></div>
-<script src="ui.js"></script></html>
+<script src="ui.js"></script></body></html>

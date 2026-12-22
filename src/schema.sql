@@ -22,7 +22,17 @@ CREATE TABLE IF NOT EXISTS filings(
 CREATE TABLE IF NOT EXISTS events(
  id INTEGER PRIMARY KEY, app_id INTEGER NOT NULL REFERENCES apps,
  role TEXT NOT NULL, action TEXT NOT NULL, note TEXT NOT NULL,
- target TEXT NOT NULL, created TEXT NOT NULL
+ target TEXT NOT NULL, created TEXT NOT NULL, actor TEXT REFERENCES accounts(name)
 );
 CREATE INDEX IF NOT EXISTS event_lookup ON events(app_id,id);
 CREATE INDEX IF NOT EXISTS review_lookup ON reviews(app_id,id);
+
+CREATE TABLE IF NOT EXISTS accounts(
+ name TEXT PRIMARY KEY, role TEXT NOT NULL, salt BLOB NOT NULL, verifier BLOB NOT NULL
+);
+CREATE TABLE IF NOT EXISTS sessions(
+ token BLOB PRIMARY KEY, account TEXT NOT NULL REFERENCES accounts(name), expires INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS materials(
+ event_id INTEGER PRIMARY KEY REFERENCES events(id), name TEXT NOT NULL, body BLOB NOT NULL
+);
