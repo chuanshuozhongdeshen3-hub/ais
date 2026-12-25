@@ -1,0 +1,30 @@
+"""SQLite 连接与兼容升级。路径由启动入口或测试调用者显式指定。"""
+from contextlib import closing
+from pathlib import Path
+import sqlite3
+
+import accounts
+import demo
+from ledger_workflow import ROLES
+
+SCHEMA = Path(__file__).with_name('schema.sql')
+
+
+def connect(path):
+    db = sqlite3.connect(path, timeout=8)
+    db.row_factory = sqlite3.Row
+    db.execute('PRAGMA foreign_keys=ON')
+    return db
+
+
+def init(path, *, empty=False, provision=True):
+    """将建表、旧库升级、账号与可选样例放入一次初始化事务。"""
+    with closing(connect(path)) as db, db:
+        db.executescript('BEGIN IMMEDIATE;\n' + SCHEMA.read_text(encoding='utf-8'))
+        columns = {row['name'] for row in db.execute('PRAGMA table_info(events)')}
+        if 'actor' not in columns:
+            db.execute('ALTER TABLE events ADD COLUMN actor TEXT REFERENCES accounts(name)')
+        if provision:
+            accounts.init_users(db, ROLES)
+        if not empty and not db.execute('SELECT 1 FROM apps').fetchone():
+            demo.seed(db)

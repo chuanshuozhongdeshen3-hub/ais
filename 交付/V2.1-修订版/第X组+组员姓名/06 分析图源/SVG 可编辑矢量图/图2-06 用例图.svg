@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="820" viewBox="0 0 1000 820"><rect width="100%" height="100%" fill="white"/>
+<rect x="188" y="12" width="624" height="790" rx="4" fill="#FFFFFF" stroke="#527181" stroke-width="2"/>
+<text x="500" y="61.44" font-family="Microsoft YaHei, sans-serif" font-size="29" font-weight="700" fill="#193750" text-anchor="middle">应用上线前安全评估与备案台账</text>
+<ellipse cx="88" cy="177" rx="17.5" ry="17.5" fill="#EFF4F8" stroke="#193750" stroke-width="2"/>
+<polyline points="88,194 88,236" stroke="#193750" stroke-width="3" fill="none" stroke-dasharray="none"/>
+<polyline points="49,210 127,210" stroke="#193750" stroke-width="3" fill="none" stroke-dasharray="none"/>
+<polyline points="61,271 88,236 115,271" stroke="#193750" stroke-width="3" fill="none" stroke-dasharray="none"/>
+<text x="88" y="304.64" font-family="Microsoft YaHei, sans-serif" font-size="24" font-weight="700" fill="#193750" text-anchor="middle">应用负责人</text>
+<ellipse cx="912" cy="180" rx="17.5" ry="17.5" fill="#EFF4F8" stroke="#193750" stroke-width="2"/>
+<polyline points="912,197 912,239" stroke="#193750" stroke-width="3" fill="none" stroke-dasharray="none"/>
+<polyline points="873,213 951,213" stroke="#193750" stroke-width="3" fill="none" stroke-dasharray="none"/>
+<polyline points="885,274 912,239 939,274" stroke="#193750" stroke-width="3" fill="none" stroke-dasharray="none"/>
+<text x="912" y="307.64" font-family="Microsoft YaHei, sans-serif" font-size="24" font-weight="700" fill="#193750" text-anchor="middle">安全评估员</text>
+<ellipse cx="88" cy="542" rx="17.5" ry="17.5" fill="#EFF4F8" stroke="#193750" stroke-width="2"/>
+<polyline points="88,559 88,601" stroke="#193750" stroke-width="3" fill="none" stroke-dasharray="none"/>
+<polyline points="49,575 127,575" stroke="#193750" stroke-width="3" fill="none" stroke-dasharray="none"/>
+<polyline points="61,636 88,601 115,636" stroke="#193750" stroke-width="3" fill="none" stroke-dasharray="none"/>
+<text x="88" y="669.64" font-family="Microsoft YaHei, sans-serif" font-size="24" font-weight="700" fill="#193750" text-anchor="middle">审批负责人</text>
+<ellipse cx="912" cy="542" rx="17.5" ry="17.5" fill="#EFF4F8" stroke="#193750" stroke-width="2"/>
+<polyline points="912,559 912,601" stroke="#193750" stroke-width="3" fill="none" stroke-dasharray="none"/>
+<polyline points="873,575 951,575" stroke="#193750" stroke-width="3" fill="none" stroke-dasharray="none"/>
+<polyline points="885,636 912,601 939,636" stroke="#193750" stroke-width="3" fill="none" stroke-dasharray="none"/>
+<text x="912" y="669.64" font-family="Microsoft YaHei, sans-serif" font-size="24" font-weight="700" fill="#193750" text-anchor="middle">备案专员</text>
+<ellipse cx="351" cy="138" rx="135.0" ry="42.5" fill="#EAF6F4" stroke="#076D69" stroke-width="2"/>
+<text x="351" y="147.0" font-family="Microsoft YaHei, sans-serif" font-size="25" font-weight="700" fill="#193750" text-anchor="middle">登记与提交版本</text>
+<ellipse cx="351" cy="248" rx="135.0" ry="42.5" fill="#EAF6F4" stroke="#076D69" stroke-width="2"/>
+<text x="351" y="257.0" font-family="Microsoft YaHei, sans-serif" font-size="25" font-weight="700" fill="#193750" text-anchor="middle">回复整改</text>
+<ellipse cx="351" cy="358" rx="135.0" ry="42.5" fill="#EAF6F4" stroke="#076D69" stroke-width="2"/>
+<text x="351" y="367.0" font-family="Microsoft YaHei, sans-serif" font-size="25" font-weight="700" fill="#193750" text-anchor="middle">登记上线</text>
+<ellipse cx="649" cy="187" rx="135.0" ry="42.5" fill="#EFF4F8" stroke="#193750" stroke-width="2"/>
+<text x="649" y="196.0" font-family="Microsoft YaHei, sans-serif" font-size="25" font-weight="700" fill="#193750" text-anchor="middle">初评与复评</text>
+<ellipse cx="351" cy="580" rx="135.0" ry="42.5" fill="#EAF6F4" stroke="#076D69" stroke-width="2"/>
+<text x="351" y="589.0" font-family="Microsoft YaHei, sans-serif" font-size="25" font-weight="700" fill="#193750" text-anchor="middle">批准或退回</text>
+<ellipse cx="649" cy="580" rx="135.0" ry="42.5" fill="#EFF4F8" stroke="#193750" stroke-width="2"/>
+<text x="649" y="589.0" font-family="Microsoft YaHei, sans-serif" font-size="25" font-weight="700" fill="#193750" text-anchor="middle">登记备案结果</text>
+<ellipse cx="500" cy="719" rx="135.0" ry="42.5" fill="#EFF4F8" stroke="#193750" stroke-width="2"/>
+<text x="500" y="728.0" font-family="Microsoft YaHei, sans-serif" font-size="25" font-weight="700" fill="#193750" text-anchor="middle">查询档案与导出</text>
+<polyline points="127,210 216,138" stroke="#193750" stroke-width="2.5" fill="none" stroke-dasharray="none"/>
+<polyline points="127,210 216,248" stroke="#193750" stroke-width="2.5" fill="none" stroke-dasharray="none"/>
+<polyline points="127,210 216,358" stroke="#193750" stroke-width="2.5" fill="none" stroke-dasharray="none"/>
+<polyline points="873,213 784,187" stroke="#193750" stroke-width="2.5" fill="none" stroke-dasharray="none"/>
+<polyline points="127,575 216,580" stroke="#193750" stroke-width="2.5" fill="none" stroke-dasharray="none"/>
+<polyline points="873,575 784,580" stroke="#193750" stroke-width="2.5" fill="none" stroke-dasharray="none"/>
+<polyline points="49,210 15,210 15,719 365,719" stroke="#193750" stroke-width="2.5" fill="none" stroke-dasharray="none"/>
+<polyline points="49,575 15,575" stroke="#193750" stroke-width="2.5" fill="none" stroke-dasharray="none"/>
+<ellipse cx="15" cy="575" rx="4.5" ry="4.5" fill="#193750" stroke="#193750" stroke-width="2"/>
+<polyline points="951,210 985,210 985,719 635,719" stroke="#193750" stroke-width="2.5" fill="none" stroke-dasharray="none"/>
+<polyline points="951,575 985,575" stroke="#193750" stroke-width="2.5" fill="none" stroke-dasharray="none"/>
+<ellipse cx="985" cy="575" rx="4.5" ry="4.5" fill="#193750" stroke="#193750" stroke-width="2"/>
+</svg>

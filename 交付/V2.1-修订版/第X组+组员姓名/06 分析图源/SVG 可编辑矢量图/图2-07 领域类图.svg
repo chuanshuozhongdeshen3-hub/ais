@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="1120" viewBox="0 0 1000 1120"><rect width="100%" height="100%" fill="white"/>
+<rect x="10" y="12" width="290" height="203" rx="0" fill="#FFFFFF" stroke="#193750" stroke-width="2.5"/>
+<rect x="10" y="12" width="290" height="58" rx="0" fill="#EFF4F8" stroke="#193750" stroke-width="2"/>
+<text x="155.0" y="49.36" font-family="Microsoft YaHei, sans-serif" font-size="26" font-weight="700" fill="#193750" text-anchor="middle">账号</text>
+<text x="26" y="104.64" font-family="Microsoft YaHei, sans-serif" font-size="24" font-weight="400" fill="#193750" text-anchor="start">账号名 : String</text>
+<text x="26" y="142.64" font-family="Microsoft YaHei, sans-serif" font-size="24" font-weight="400" fill="#193750" text-anchor="start">岗位 : Role</text>
+<polyline points="10,162 300,162" stroke="#193750" stroke-width="2" fill="none" stroke-dasharray="none"/>
+<text x="26" y="189.64" font-family="Microsoft YaHei, sans-serif" font-size="24" font-weight="400" fill="#076D69" text-anchor="start">验证口令()</text>
+<rect x="700" y="12" width="290" height="203" rx="0" fill="#FFFFFF" stroke="#193750" stroke-width="2.5"/>
+<rect x="700" y="12" width="290" height="58" rx="0" fill="#EFF4F8" stroke="#193750" stroke-width="2"/>
+<text x="845.0" y="49.36" font-family="Microsoft YaHei, sans-serif" font-size="26" font-weight="700" fill="#193750" text-anchor="middle">会话</text>
+<text x="716" y="104.64" font-family="Microsoft YaHei, sans-serif" font-size="24" font-weight="400" fill="#193750" text-anchor="start">令牌摘要 : Bytes</text>
+<text x="716" y="142.64" font-family="Microsoft YaHei, sans-serif" font-size="24" font-weight="400" fill="#193750" text-anchor="start">过期时间 : Integer</text>
+<polyline points="700,162 990,162" stroke="#193750" stroke-width="2" fill="none" stroke-dasharray="none"/>
+<text x="716" y="189.64" font-family="Microsoft YaHei, sans-serif" font-size="24" font-weight="400" fill="#076D69" text-anchor="start">检查有效期()</text>
+<rect x="10" y="340" width="290" height="241" rx="0" fill="#FFFFFF" stroke="#193750" stroke-width="2.5"/>
+<rect x="10" y="340" width="290" height="58" rx="0" fill="#EFF4F8" stroke="#193750" stroke-width="2"/>
+<text x="155.0" y="377.36" font-family="Microsoft YaHei, sans-serif" font-size="26" font-weight="700" fill="#193750" text-anchor="middle">操作事件</text>
+<text x="26" y="432.64" font-family="Microsoft YaHei, sans-serif" font-size="24" font-weight="400" fill="#193750" text-anchor="start">动作 : Action</text>
+<text x="26" y="470.64" font-family="Microsoft YaHei, sans-serif" font-size="24" font-weight="400" fill="#193750" text-anchor="start">目标状态 : State</text>
+<text x="26" y="508.64" font-family="Microsoft YaHei, sans-serif" font-size="24" font-weight="400" fill="#193750" text-anchor="start">经办账号 : String?</text>
+<polyline points="10,528 300,528" stroke="#193750" stroke-width="2" fill="none" stroke-dasharray="none"/>
+<text x="26" y="555.64" font-family="Microsoft YaHei, sans-serif" font-size="24" font-weight="400" fill="#076D69" text-anchor="start">记录办理结果()</text>
+<rect x="10" y="824" width="290" height="203" rx="0" fill="#FFFFFF" stroke="#193750" stroke-width="2.5"/>
+<rect x="10" y="824" width="290" height="58" rx="0" fill="#EFF4F8" stroke="#193750" stroke-width="2"/>
+<text x="155.0" y="861.36" font-family="Microsoft YaHei, sans-serif" font-size="26" font-weight="700" fill="#193750" text-anchor="middle">附件</text>
+<text x="26" y="916.64" font-family="Microsoft YaHei, sans-serif" font-size="24" font-weight="400" fill="#193750" text-anchor="start">文件名 : String</text>
+<text x="26" y="954.64" font-family="Microsoft YaHei, sans-serif" font-size="24" font-weight="400" fill="#193750" text-anchor="start">内容 : Bytes</text>
+<polyline points="10,974 300,974" stroke="#193750" stroke-width="2" fill="none" stroke-dasharray="none"/>
+<text x="26" y="1001.64" font-family="Microsoft YaHei, sans-serif" font-size="24" font-weight="400" fill="#076D69" text-anchor="start">校验格式和大小()</text>
+<rect x="363" y="340" width="300" height="393" rx="0" fill="#FFFFFF" stroke="#076D69" stroke-width="2.5"/>
+<rect x="363" y="340" width="300" height="58" rx="0" fill="#EAF6F4" stroke="#076D69" stroke-width="2"/>
+<text x="513.0" y="377.36" font-family="Microsoft YaHei, sans-serif" font-size="26" font-weight="700" fill="#076D69" text-anchor="middle">应用版本</text>
+<text x="379" y="432.64" font-family="Microsoft YaHei, sans-serif" font-size="24" font-weight="400" fill="#193750" text-anchor="start">编号 : Integer</text>
+<text x="379" y="470.64" font-family="Microsoft YaHei, sans-serif" font-size="24" font-weight="400" fill="#193750" text-anchor="start">名称 : String</text>
+<text x="379" y="508.64" font-family="Microsoft YaHei, sans-serif" font-size="24" font-weight="400" fill="#193750" text-anchor="start">版本号 : String</text>
+<text x="379" y="546.64" font-family="Microsoft YaHei, sans-serif" font-size="24" font-weight="400" fill="#193750" text-anchor="start">状态 : State</text>
+<text x="379" y="584.64" font-family="Microsoft YaHei, sans-serif" font-size="24" font-weight="400" fill="#193750" text-anchor="start">修订号 : Integer</text>
+<polyline points="363,604 663,604" stroke="#076D69" stroke-width="2" fill="none" stroke-dasharray="none"/>
+<text x="379" y="631.64" font-family="Microsoft YaHei, sans-serif" font-size="24" font-weight="400" fill="#076D69" text-anchor="start">核对修订号()</text>
+<text x="379" y="669.64" font-family="Microsoft YaHei, sans-serif" font-size="24" font-weight="400" fill="#076D69" text-anchor="start">提交评估()</text>
+<text x="379" y="707.64" font-family="Microsoft YaHei, sans-serif" font-size="24" font-weight="400" fill="#076D69" text-anchor="start">登记上线()</text>
+<rect x="738" y="340" width="252" height="241" rx="0" fill="#FFFFFF" stroke="#193750" stroke-width="2.5"/>
+<rect x="738" y="340" width="252" height="58" rx="0" fill="#EFF4F8" stroke="#193750" stroke-width="2"/>
+<text x="864.0" y="377.36" font-family="Microsoft YaHei, sans-serif" font-size="26" font-weight="700" fill="#193750" text-anchor="middle">评估记录</text>
+<text x="754" y="432.64" font-family="Microsoft YaHei, sans-serif" font-size="24" font-weight="400" fill="#193750" text-anchor="start">六项分数 : Int[6]</text>
+<text x="754" y="470.64" font-family="Microsoft YaHei, sans-serif" font-size="24" font-weight="400" fill="#193750" text-anchor="start">否决 : Boolean</text>
+<text x="754" y="508.64" font-family="Microsoft YaHei, sans-serif" font-size="24" font-weight="400" fill="#193750" text-anchor="start">总分 : Decimal</text>
+<polyline points="738,528 990,528" stroke="#193750" stroke-width="2" fill="none" stroke-dasharray="none"/>
+<text x="754" y="555.64" font-family="Microsoft YaHei, sans-serif" font-size="24" font-weight="400" fill="#076D69" text-anchor="start">判定是否通过()</text>
+<rect x="738" y="824" width="252" height="279" rx="0" fill="#FFFFFF" stroke="#193750" stroke-width="2.5"/>
+<rect x="738" y="824" width="252" height="58" rx="0" fill="#EFF4F8" stroke="#193750" stroke-width="2"/>
+<text x="864.0" y="861.36" font-family="Microsoft YaHei, sans-serif" font-size="26" font-weight="700" fill="#193750" text-anchor="middle">整改轮次</text>
+<text x="754" y="916.64" font-family="Microsoft YaHei, sans-serif" font-size="24" font-weight="400" fill="#193750" text-anchor="start">原因 : String</text>
+<text x="754" y="954.64" font-family="Microsoft YaHei, sans-serif" font-size="24" font-weight="400" fill="#193750" text-anchor="start">期限 : Date</text>
+<text x="754" y="992.64" font-family="Microsoft YaHei, sans-serif" font-size="24" font-weight="400" fill="#193750" text-anchor="start">回复 : String?</text>
+<polyline points="738,1012 990,1012" stroke="#193750" stroke-width="2" fill="none" stroke-dasharray="none"/>
+<text x="754" y="1039.64" font-family="Microsoft YaHei, sans-serif" font-size="24" font-weight="400" fill="#076D69" text-anchor="start">回复()</text>
+<text x="754" y="1077.64" font-family="Microsoft YaHei, sans-serif" font-size="24" font-weight="400" fill="#076D69" text-anchor="start">关闭()</text>
+<rect x="363" y="824" width="300" height="241" rx="0" fill="#FFFFFF" stroke="#193750" stroke-width="2.5"/>
+<rect x="363" y="824" width="300" height="58" rx="0" fill="#EFF4F8" stroke="#193750" stroke-width="2"/>
+<text x="513.0" y="861.36" font-family="Microsoft YaHei, sans-serif" font-size="26" font-weight="700" fill="#193750" text-anchor="middle">备案记录</text>
+<text x="379" y="916.64" font-family="Microsoft YaHei, sans-serif" font-size="24" font-weight="400" fill="#193750" text-anchor="start">结果 : FilingKind</text>
+<text x="379" y="954.64" font-family="Microsoft YaHei, sans-serif" font-size="24" font-weight="400" fill="#193750" text-anchor="start">编号 : String?</text>
+<text x="379" y="992.64" font-family="Microsoft YaHei, sans-serif" font-size="24" font-weight="400" fill="#193750" text-anchor="start">依据 : String</text>
+<polyline points="363,1012 663,1012" stroke="#193750" stroke-width="2" fill="none" stroke-dasharray="none"/>
+<text x="379" y="1039.64" font-family="Microsoft YaHei, sans-serif" font-size="24" font-weight="400" fill="#076D69" text-anchor="start">更新办理结果()</text>
+<polyline points="300,119 700,119" stroke="#527181" stroke-width="2.5" fill="none" stroke-dasharray="none"/>
+<text x="320" y="105.92" font-family="Microsoft YaHei, sans-serif" font-size="22" font-weight="400" fill="#193750" text-anchor="middle">1</text>
+<text x="673" y="105.92" font-family="Microsoft YaHei, sans-serif" font-size="22" font-weight="400" fill="#193750" text-anchor="middle">0..*</text>
+<text x="500.0" y="105.28" font-family="Microsoft YaHei, sans-serif" font-size="23" font-weight="400" fill="#527181" text-anchor="middle">建立</text>
+<polyline points="155,215 155,340" stroke="#527181" stroke-width="2.5" fill="none" stroke-dasharray="none"/>
+<text x="187" y="244.28" font-family="Microsoft YaHei, sans-serif" font-size="23" font-weight="400" fill="#193750" text-anchor="middle">0..1</text>
+<text x="187" y="325.28" font-family="Microsoft YaHei, sans-serif" font-size="23" font-weight="400" fill="#193750" text-anchor="middle">0..*</text>
+<text x="91" y="286.14" font-family="Microsoft YaHei, sans-serif" font-size="24" font-weight="400" fill="#527181" text-anchor="middle">经办</text>
+<polyline points="155,581 155,824" stroke="#527181" stroke-width="2.5" fill="none" stroke-dasharray="none"/>
+<text x="187" y="610.28" font-family="Microsoft YaHei, sans-serif" font-size="23" font-weight="400" fill="#193750" text-anchor="middle">1</text>
+<text x="187" y="809.28" font-family="Microsoft YaHei, sans-serif" font-size="23" font-weight="400" fill="#193750" text-anchor="middle">0..1</text>
+<text x="91" y="711.14" font-family="Microsoft YaHei, sans-serif" font-size="24" font-weight="400" fill="#527181" text-anchor="middle">附带</text>
+<polyline points="510,733 510,824" stroke="#527181" stroke-width="2.5" fill="none" stroke-dasharray="none"/>
+<text x="542" y="762.28" font-family="Microsoft YaHei, sans-serif" font-size="23" font-weight="400" fill="#193750" text-anchor="middle">1</text>
+<text x="542" y="809.28" font-family="Microsoft YaHei, sans-serif" font-size="23" font-weight="400" fill="#193750" text-anchor="middle">0..1</text>
+<polyline points="300,471 363,471" stroke="#193750" stroke-width="2.5" fill="none" stroke-dasharray="none"/>
+<text x="326" y="455.92" font-family="Microsoft YaHei, sans-serif" font-size="22" font-weight="400" fill="#193750" text-anchor="middle">1..*</text>
+<text x="342" y="500.92" font-family="Microsoft YaHei, sans-serif" font-size="22" font-weight="400" fill="#193750" text-anchor="middle">1</text>
+<polyline points="663,471 738,471" stroke="#193750" stroke-width="2.5" fill="none" stroke-dasharray="none"/>
+<text x="689" y="455.92" font-family="Microsoft YaHei, sans-serif" font-size="22" font-weight="400" fill="#193750" text-anchor="middle">1</text>
+<text x="717" y="500.92" font-family="Microsoft YaHei, sans-serif" font-size="22" font-weight="400" fill="#193750" text-anchor="middle">0..*</text>
+<polyline points="663,665 864,665 864,824" stroke="#193750" stroke-width="2.5" fill="none" stroke-dasharray="none"/>
+<text x="683" y="650.28" font-family="Microsoft YaHei, sans-serif" font-size="23" font-weight="400" fill="#193750" text-anchor="middle">1</text>
+<text x="902" y="803.28" font-family="Microsoft YaHei, sans-serif" font-size="23" font-weight="400" fill="#193750" text-anchor="middle">0..*</text>
+</svg>

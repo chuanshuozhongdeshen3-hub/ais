@@ -1,4 +1,5 @@
 .work/
+.workreport/
 __pycache__/
 *.sqlite*
 *.spec
