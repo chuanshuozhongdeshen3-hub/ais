@@ -2,6 +2,7 @@
 import json
 import random
 import question_bank as bank
+import rubrics
 from ledger_workflow import field, require
 
 
@@ -26,10 +27,18 @@ def items(db,bid,version):
 
 def fetch(db,data):
     if not data.get('book'):
-        return dict(book=0,version=0,versions=[],items=[
-            dict(dim=q['dim'],prompt=q['prompt'],rule=q['rule'],history=q['history'],
-                 expected=q.get('public',q['target']),enabled=True,weight=1,risk='普通',tags='',levels='',
-                 **({'secret':q['target']} if q['rule']=='mask' else {})) for q in bank.BANK])
+        entries = rubrics.catalog(db,bank.BANK)
+        raw = []
+        for q in bank.BANK:
+            item = dict(dim=q['dim'],prompt=q['prompt'],rule=q['rule'],history=q['history'],
+                        expected=q.get('public',q['target']),enabled=True,weight=1,risk='普通',tags='',levels='')
+            if q['rule']=='mask':
+                item['secret'] = q['target']
+            bands = entries[q['id']]['value']
+            if bands:
+                item['levels' if q['rule']=='refuse' else 'rubric'] = bands
+            raw.append(item)
+        return dict(book=0,version=0,versions=[],items=raw)
     row = current(db,data)
     v = data.get('version') or row['revision']
     versions = db.execute('SELECT revision,actor,created FROM lab_versions WHERE book=? ORDER BY revision DESC',(row['id'],))

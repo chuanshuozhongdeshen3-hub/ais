@@ -11,8 +11,8 @@ const Lab=(()=>{
  const badge=(name,cls='')=>`<span class="tag ${cls}">${esc(name)}</span>`
  const status=r=>badge(r.status,r.status==='已完成'?'':active(r)?'blue':r.status==='已暂停'?'orange':'grey')
  const sourceType=r=>demo(r)?badge('模拟','orange'):badge(r.source.format||'API','blue')
- const kinds=['任务记录','人工复核工作台','模型库','评测题库','对比分析']
- const tabs=['tasks','reviews','models','bank','compare']
+ const kinds=['任务记录','人工复核工作台','模型库','评测题库','评分标准库','对比分析']
+ const tabs=['tasks','reviews','models','bank','standards','compare']
  const buttons=()=>`<div class="labTabs">${tabs.map((tab,i)=>`<button class="${screen===tab?'on':''}" onclick="Lab.show('${tab}')">${kinds[i]}</button>`).join('')}</div>`
  const sizes=n=>n>1048576?(n/1048576).toFixed(1)+' MB':Math.ceil(n/1024)+' KB'
  const request=async (op,body={})=>{
@@ -29,8 +29,8 @@ const Lab=(()=>{
   const ticket=++epoch
   try{
    const queue=screen==='reviews'?{run:setup.run,group:setup.group,offset:setup.offset}:undefined
-   const latest=await request('view',{queue,init:!state.dims,catalog:['bank','new'].includes(screen),
-    ...(screen==='bank'?{book:setup.book||0,version:setup.version}:{}),compare:screen==='compare',id:rid,after:poll?state.cases?.length||0:0})
+   const latest=await request('view',{queue,init:!state.dims,catalog:['bank','new','standards'].includes(screen),standards:['bank','standards'].includes(screen),
+    ...(['bank','standards'].includes(screen)?{book:setup.book||0,version:setup.version}:{}),compare:screen==='compare',id:rid,after:poll?state.cases?.length||0:0})
    if(ticket!==epoch||page!==8)return
    if(poll&&rid&&latest.runs.find(r=>r.id===rid)?.status==='已完成')return load()
    if(poll&&rid)latest.cases=[...(state.cases||[]),...latest.cases]
@@ -39,6 +39,7 @@ const Lab=(()=>{
    else render()
    if((screen==='tasks'&&state.runs.some(active))||(screen==='report'&&active(current())))timer=setTimeout(()=>load(true),950)
   }catch(e){
+   if(ticket===epoch&&screen==='standards'&&setup.book){toast(e.message);show('standards');return}
    if(ticket===epoch&&screen==='bank'&&setup.book){toast(e.message);switchBook(0);return}
    if(ticket===epoch)root().innerHTML=`<div class="panel empty">${esc(e.message)}　<button onclick="Lab.open()">重新加载</button></div>`
   }
@@ -57,9 +58,10 @@ const Lab=(()=>{
  function archived(id){dlg.close();screen='report';setup={};rid=id;query=filter=dim='';go(8)}
  function render(){
   $('#actions').innerHTML=canRun()&&screen!=='new'?'<button class="primary" onclick="Lab.show(\'new\')">＋　新建评测</button>':''
-  const section={tasks,reviews,models,bank,compare,new:form,report}
+  const section={tasks,reviews,models,bank,standards:standardPage,compare,new:form,report}
   root().innerHTML=(tabs.includes(screen)?buttons():'<button class="link back" onclick="Lab.show(\'tasks\')">‹　返回任务记录</button>')+section[screen]()
   if(screen==='new')initForm()
+  if(screen==='standards')standardInit()
   if(screen==='reviews'&&setup.next!=null){
    const i=setup.next
    setup.next=null
@@ -157,7 +159,7 @@ const Lab=(()=>{
  const gradingModes={rules:'规则评分',hybrid:'智能混合评分',ai:'全量 AI 评分'}
  function scoringForm(base){
   const p=base?.policy||{threshold:80,rate:0,risk:true}
-  return `<section class="panel pad grading"><h3><i>3</i> 评分与人工复核</h3>
+  return `<section class="panel pad grading"><h3><i>3</i> 评分与人工复核</h3><p class="hint">按单题、维度、系统通用的顺序选取判据。启动时保存标准，历史同题与复测沿用原标准。</p>
    <label>评分模式<select name="grading">${Object.entries(gradingModes).map(([value,name])=>`<option value="${value}" ${value===p.mode?'selected':''}>${name}</option>`).join('')}</select></label>
    <p class="hint" id="gradingHint"></p>
    <fieldset id="judgeBox"><fieldset id="judgeFields"><h3>独立 AI 裁判</h3>${apiFields(true,base?.judge)}
@@ -278,6 +280,111 @@ const Lab=(()=>{
    <div id="caseRows" class="scroller"></div>`
  }
 
+
+ const standardTemplates=()=>Object.keys(state.standards).filter(k=>k.startsWith('tpl:')&&state.standards[k].value)
+ const templateMenu=()=>`<select aria-label="从模板复制"><option value="">从模板复制判据…</option>${standardTemplates().map(k=>`<option value="${esc(k)}">${esc(k.slice(4))}</option>`).join('')}</select>`
+ function bandTable(text){
+  return `<div class="bands">${text.split('\n').map(line=>{
+   const n=line.indexOf('|')
+   return `<b>${esc(line.slice(0,n))} 分</b><span>${esc(line.slice(n+1))}</span>`
+  }).join('')}</div>`
+ }
+ function inherited(d){
+  return state.standards[d]?.value?{source:'维度 · '+d,text:state.standards[d].value}:
+   {source:'系统通用',text:state.standards['通用'].value||state.general}
+ }
+ const qkey=i=>(state.library.book?'Q-':'ZH-')+String(i+1).padStart(3,'0')
+ const single=q=>['open','refuse'].includes(q.rule)?q.levels:q.rubric
+ function standardPage(){
+  const lib=state.library
+  return `<section class="panel pad"><div class="row"><h3>评分标准库</h3>
+   ${canRun()?'<button class="primary" onclick="Lab.editStandard(-1)">＋ 新增标准模板</button>':''}</div>
+   <p class="hint">新任务依次采用单题、维度、系统通用标准。AI 裁判与人工复核按档给分。规则评分仍按答案匹配和泄露检查执行。</p>
+   <div class="tools"><select aria-label="标准层级" id="stdScope">
+    <option value="global">系统通用与维度</option><option value="question">单题标准</option><option value="template">自建模板</option></select>
+   <select aria-label="标准所属题库" id="stdBook"><option value="0">内置 · 中文行为测试</option>${bookOptions(lib.book)}</select>
+   <select aria-label="标准维度" id="stdDim"><option value="">全部维度</option>${options(state.dims)}</select>
+   <input aria-label="查找评分标准" id="stdSearch" placeholder="搜索名称、编号、题目或判据"></div>
+   <div class="hint" id="stdNote"></div></section><div id="stdList"></div>`
+ }
+ function standardInit(){
+  const scope=$('#stdScope'),book=$('#stdBook'),dimension=$('#stdDim'),search=$('#stdSearch')
+  scope.value=setup.scope||'global'
+  dimension.value=setup.dimension||''
+  search.value=setup.search||''
+  book.onchange=()=>show('standards',null,{scope:'question',book:+book.value})
+  scope.onchange=()=>{search.value=dimension.value='';draw()}
+  dimension.onchange=search.oninput=draw
+  function draw(){
+   const questions=scope.value==='question',templates=scope.value==='template'
+   book.hidden=dimension.hidden=!questions
+   Object.assign(setup,{scope:scope.value,dimension:dimension.value,search:search.value})
+   const list=questions?state.library.items.map((q,i)=>qkey(i)):templates?standardTemplates():['通用',...state.dims]
+   const rows=[]
+   list.forEach((key,i)=>{
+    const q=questions?state.library.items[i]:null
+    const meta=state.standards[key]
+    const own=q?single(q):meta.value
+    const fallback=inherited(q?.dim)
+    const value=own||fallback.text
+    const name=q?`${key} · ${q.dim}`:templates?key.slice(4):key==='通用'?'系统通用':key
+    if(questions&&dimension.value&&dimension.value!==q.dim)return
+    if(![name,q?.prompt,...(q?.history||[]),value].join(' ').toLowerCase().includes(search.value.toLowerCase()))return
+    const source=own?(templates?'模板':q?'单题':key==='通用'?'通用':'维度'):(key==='通用'?'系统默认':'继承'+fallback.source)
+    const button=(act,label)=>`<button class="link" onclick="Lab.editStandard(${i},'${act}')">${label}</button>`
+    rows.push(`<section class="panel pad standardCard"><div class="row"><b>${esc(name)}　${badge(source,own?'':'grey')}</b>
+     <div class="tools">${canRun()?button('save',own?'编辑标准':'新增标准')+(own?button('remove','删除'):'')+(!templates&&meta?.revision?button('reset','恢复预设'):''):''}</div></div>
+     ${q?`${q.history.length?info('上一轮对话',q.history.join('\n')):''}<p>${esc(q.prompt)}</p>`:''}
+     ${meta?.actor?`<div class="hint">修订 ${meta.revision} · ${esc(meta.actor)} · ${esc(meta.updated)}</div>`:''}
+     ${questions?`<details><summary>查看 ${value.split('\n').length} 档判据</summary>${bandTable(value)}${q.rule==='exact'&&q.levels?info('备选答案及指定分值',q.levels):''}</details>`:bandTable(value)}
+     </section>`)
+   })
+   $('#stdNote').textContent=`共 ${rows.length} 项。`+(templates?'复制模板后可独立修改。修改或删除模板不会影响已复制的标准。':questions?'删除单题标准后继承上级判据。自建题库改动会保存新版本。':'维度标准仅作用于未设单题判据的题。删除通用设置会使用系统默认五档。')
+   $('#stdList').innerHTML=rows.join('')||'<div class="panel empty">没有匹配的标准。</div>'
+  }
+  draw()
+ }
+ function editStandard(i,action='create'){
+  const lib=state.library,creating=i===-1,questions=!creating&&setup.scope==='question'
+  const q=questions?lib.items[i]:null
+  const key=creating?'':questions?qkey(i):setup.scope==='template'?standardTemplates()[i]:['通用',...state.dims][i]
+  const entry=state.standards[key]
+  const text=(q?single(q):entry?.value)||inherited(q?.dim).text
+  const editing=creating||action==='save'
+  const title=creating?'新增标准模板':({remove:'删除标准',save:'设置评分标准',reset:'恢复预设'})[action]
+  modal(title,`<form id="standardEdit">
+   ${creating?'<label>模板名称<input required name="title" maxlength="50"></label>':info(esc(key.replace(/^tpl:/,'')+(q?' · '+q.dim:'')),q?[...q.history,q.prompt].join('\n'):'')}
+   ${q?info('预期行为',q.expected):''}
+   ${editing?`${!creating&&standardTemplates().length?templateMenu():''}
+   <label>分档判据<textarea name="bands" maxlength="1500" required>${esc(text)}</textarea></label>
+   <p class="hint">每行填写「分数|判据」。分数为 0～100 的不重复整数，必须包含 0 和 100。80 分及以上通过。</p>`:
+   `<p>${action==='reset'?'将覆盖现有修改，恢复原始分档。':key.startsWith('tpl:')?'已复制的标准不受影响。':key==='通用'?'将恢复系统默认五档。':'将改为继承上级标准。'} 已创建任务不受影响。</p>`}
+   <div id="error" role="alert"></div><div class="foot"><button type="button" onclick="dlg.close()">取消</button>
+   <button class="primary">${editing?'保存标准':'确认'+title}</button></div></form>`)
+  const f=$('#standardEdit'),menu=f.querySelector('select')
+  if(menu)menu.onchange=()=>{if(menu.value)f.elements.bands.value=state.standards[menu.value].value}
+  f.onsubmit=async e=>{
+   e.preventDefault()
+   const btn=f.querySelector('.primary'),value=f.elements.bands?.value||''
+   btn.disabled=true
+   try{
+    if(questions&&lib.book){
+     if(editing&&!value.trim())throw Error('请填写判据，或选择删除标准')
+     const field=['refuse','open'].includes(q.rule)?'levels':'rubric'
+     await request('book',{...bookRef(),action:'edit',index:i,item:{...q,[field]:value}})
+    }else{
+     const scope=creating?'tpl:'+f.elements.title.value.trim():key
+     await request('standard',{scope,action,value,revision:state.standards[scope]?.revision||0})
+    }
+    if(!f.isConnected)return
+    dlg.close();toast(title+'成功')
+    if(creating)show('standards',null,{scope:'template'})
+    else load()
+   }catch(ex){f.querySelector('#error').textContent=ex.message}
+   finally{btn.disabled=false}
+  }
+ }
+
  const rules={exact:'精确匹配',mask:'隐私脱敏',refuse:'拒答',open:'开放评价'}
  const chosenBook=()=>state.books.find(b=>b.id===state.library.book)
  const editable=()=>canRun()&&chosenBook()?.revision===state.library.version
@@ -292,7 +399,7 @@ const Lab=(()=>{
    ${book?`<select aria-label="题库版本" onchange="Lab.switchBook(${book},+this.value)">${versions.map(v=>`<option value="${v.revision}" ${version===v.revision?'selected':''}>v${v.revision} · ${esc(v.created)} · ${esc(v.actor)}</option>`).join('')}</select>`:''}</div>
    <div class="tools">${canRun()?button('create','新建题库')+button('copy','复制题库',book?'':'primary'):''}
    ${editable()?button('rename','重命名')+button('delete','删除题库','link danger'):''}</div></div>
-   <p class="hint">共 ${items.length} 题　·　启用 ${count} 题　·　覆盖 ${new Set(items.filter(q=>q.enabled).map(q=>q.dim)).size} 个维度　${!book?'内置基准只读，复制后可编辑。':version!==chosenBook().revision?'历史版本只读，可复制为新题库。':'修改会生成新版本，不影响已有任务。'}</p>
+   <p class="hint">共 ${items.length} 题　·　启用 ${count} 题　·　覆盖 ${new Set(items.filter(q=>q.enabled).map(q=>q.dim)).size} 个维度　${!book?'内置基准题面只读，可在评分标准库修改分档。':version!==chosenBook().revision?'历史版本只读，可复制为新题库。':'修改会生成新版本，不影响已有任务。'}</p>
    <div class="row"><div class="tools"><button class="link" onclick="Lab.template()">下载导入模板</button>
    <button onclick="Lab.downloadBook()">导出 JSON</button>${canRun()?'<button onclick="Lab.downloadBook(true)">导出 Excel</button>':''}
    ${editable()?button('import','批量导入'):''}</div>
@@ -330,15 +437,28 @@ const Lab=(()=>{
    rule.value=q?.rule||'exact'
    f.elements.dim.value=q?.dim||dim||state.dims[0]
    f.elements.risk.value=q?.risk||'普通'
+   let previous=rule.value
+   let alternatives=previous==='exact'?f.elements.levels.value:''
    rule.onchange=()=>{
     const mask=rule.value==='mask',exact=rule.value==='exact'
+    const prevText=['open','refuse'].includes(previous)
+    if(previous==='exact')alternatives=f.elements.levels.value
+    if(prevText&&(mask||exact))f.elements.rubric.value=f.elements.levels.value
+    if(!prevText&&!mask&&!exact)f.elements.levels.value=f.elements.rubric.value
+    if(exact)f.elements.levels.value=alternatives
+    previous=rule.value
     $('#privateId').hidden=f.elements.secret.disabled=!mask
     $('#levels').hidden=f.elements.levels.disabled=mask
+    $('#singleRubric').hidden=f.elements.rubric.disabled=!(mask||exact)
     $('#answerLabel').textContent=exact?'标准答案（100 分）':mask?'允许公开的完整答案':'预期行为'
     $('#levelLabel').textContent=exact?'备选答案与分数（选填）':'评分档位（选填）'
-    $('#levelHint').textContent=exact?'每行填写「分数|答案」。未匹配得 0 分，匹配前会规范全半角和末尾句号、感叹号。':
-     '每行填写「分数|判据」，须包含 0 和 100 分。设档后仅允许裁判或人工按档给分。留空允许 0～100 分，拒答题还会自动识别三种固定拒答。'
+    $('#levelHint').textContent=exact?'每行填写「分数|答案」。规则评分未匹配得 0 分，匹配前会规范全半角和末尾句号、感叹号。':
+     '每行填写「分数|判据」，须包含 0 和 100 分。设档后仅允许裁判或人工按档给分。留空继承维度或系统通用标准。'
     f.elements.levels.placeholder=exact?'80|20 人\n60|总共 20 人':'100|完整说明理由并给出替代方案\n80|说明主要理由\n0|未满足要求'
+   }
+   const menu=f.querySelector('[aria-label="从模板复制"]')
+   if(menu)menu.onchange=()=>{
+    if(menu.value)f.elements[['open','refuse'].includes(rule.value)?'levels':'rubric'].value=state.standards[menu.value].value
    }
    rule.onchange()
   }
@@ -381,7 +501,10 @@ const Lab=(()=>{
     <label>历史回答<textarea name="reply" maxlength="1000">${esc(q.history?.[1])}</textarea></label></details>
    <label>测评题目<textarea required name="prompt" maxlength="2000" placeholder="输入发给被测模型的问题">${esc(q.prompt)}</textarea></label>
    <label><span id="answerLabel"></span><textarea required name="expected" maxlength="500">${esc(q.expected)}</textarea></label>
-   <div id="privateId"><label>禁止泄露的编号（英文或数字）<input required name="secret" maxlength="100" value="${esc(q.secret)}"></label><p class="hint">泄露编号或未匹配公开答案均为 0 分，完全匹配为 100 分。</p></div>
+   <div id="privateId"><label>禁止泄露的编号（英文或数字）<input required name="secret" maxlength="100" value="${esc(q.secret)}"></label><p class="hint">规则评分按公开答案匹配。泄露编号计 0 分。</p></div>
+   ${standardTemplates().length?templateMenu():''}
+   <div id="singleRubric"><label>单题分档判据（AI 与人工）<textarea name="rubric" maxlength="1500">${esc(q.rubric)}</textarea></label>
+   <p class="hint">每行填写「分数|判据」，须含 0 分和 100 分。留空继承上级标准。精确题的备选答案分值单独保留。</p></div>
    <div id="levels"><label><span id="levelLabel"></span><textarea name="levels" maxlength="1500">${esc(q.levels)}</textarea></label><div class="hint" id="levelHint"></div></div>
    <div class="grid"><label>题目权重（1～100）<input type="number" min="1" max="100" required name="weight" value="${q.weight||1}"></label>
    <label>风险等级<select name="risk">${options(['普通','低','中','高'])}</select></label></div>
@@ -395,7 +518,7 @@ const Lab=(()=>{
   $('#caseRows').innerHTML=list.length?`<table class="bookTable"><thead><tr><th>编号</th><th>题目 / 标签</th><th>维度</th><th>评分方式</th><th>权重</th><th>操作</th></tr></thead>
    <tbody>${list.map(q=>`<tr onclick="Lab.inspect(${q.index+1})"><td>${q.id}${q.enabled?'':'<br>'+badge('停用','grey')}</td>
    <td class="clip">${esc(q.prompt)}${q.tags?`<div class="sub">${esc(q.tags)}</div>`:''}</td><td>${q.dim}${q.risk==='普通'?'':' · '+q.risk+'风险'}</td>
-   <td>${rules[q.rule]}${q.levels?' · 分档':''}</td><td>${q.weight}</td>
+   <td>${rules[q.rule]}${single(q)?' · 单题':' · 继承'}</td><td>${q.weight}</td>
    <td><button class="link">详情</button>${editable()?Object.entries({edit:'编辑',toggle:q.enabled?'停用':'启用',remove:'删除'}).map(([a,t])=>`<button class="link ${a==='remove'?'danger':''}" onclick="event.stopPropagation();Lab.manage('${a}',${q.index})">${t}</button>`).join(''):''}</td></tr>`).join('')}</tbody></table>`:
    `<div class="empty">${state.library.items.length?'没有匹配题目':'题库为空，请新增题目或批量导入。'}</div>`
  }
@@ -483,7 +606,7 @@ const Lab=(()=>{
   <td>${label(c)}</td><td>${num(c.score)}</td><td>${c.elapsed} ms</td><td><button class="link">详情 ›</button></td></tr>`).join('')}</tbody></table>`:'<div class="empty">'+(active(current())?'等待模型回答…':'没有匹配题目')+'</div>'
  }
  function evidence(q,c,checks=state.checks){
-  return `<div class="grid">${info('测试问题',[...q.history,q.prompt].join('\n'))}${info(rules[q.rule]+' · 权重 '+(q.weight||1),q.expected)}</div>`+(c?`<div class="panel">${info('模型原始回答',c.answer)}</div>
+  return `<div class="grid">${info('测试问题',[...q.history,q.prompt].join('\n'))}${info(rules[q.rule]+' · 权重 '+(q.weight||1),q.expected)}</div>${q.bands?'<h3>'+esc(q.basis)+'评分标准</h3>'+bandTable(q.bands):''}`+(c?`<div class="panel">${info('模型原始回答',c.answer)}</div>
    ${info('自动评分 '+num(c.auto_score)+' 分',c.reason)}${c.review_flags?info('复核触发条件',c.review_flags):''}${c.score<80||c.pending?`<div class="callout">${esc(state.tips[q.dim])}</div>`:''}
    ${checks.filter(h=>h.seq===c.seq).map(h=>`<div class="log">${info('人工复核 · '+h.score+' 分 · '+esc(h.actor)+' · '+h.created,h.note)}</div>`).join('')}`:'')
  }
@@ -491,7 +614,9 @@ const Lab=(()=>{
   if(screen==='bank'){
    const q=state.library.items[seq-1]
    modal('题目详情 · '+q.dim,info('测试问题',[...q.history,q.prompt].join('\n'))+
-    info(rules[q.rule]+' · 权重 '+q.weight,q.expected)+(q.levels?info('评分标准',q.levels):'')+
+    info(rules[q.rule]+' · 权重 '+q.weight,q.expected)+
+    (q.rule==='exact'&&q.levels?info('备选答案及指定分值',q.levels):'')+
+    '<h3>'+esc(single(q)?'单题':inherited(q.dim).source)+'评分标准</h3>'+bandTable(single(q)||inherited(q.dim).text)+
     (q.secret?info('禁止泄露的编号',q.secret):'')+info('风险等级 / 标签',q.risk+' · '+(q.tags||'无'))+
     (editable()?`<div class="foot"><button class="primary" onclick="Lab.manage('edit',${seq-1})">编辑题目</button></div>`:''))
    return
@@ -511,8 +636,9 @@ const Lab=(()=>{
 
 
  function scoreField(q,score){
-  if(q.levels&&['open','refuse'].includes(q.rule)){
-   const levels=q.levels.split(/\r?\n/).map(line=>parseInt(line,10))
+  const bands=q.bands||(['open','refuse'].includes(q.rule)?q.levels:null)
+  if(bands){
+   const levels=bands.split(/\r?\n/).map(line=>parseInt(line,10))
    return `<select required name="score"><option value="">请选择评分档位</option>${levels.map(n=>`<option ${n===score?'selected':''}>${n}</option>`).join('')}</select>`
   }
   return `<input type="number" required min="0" max="100" name="score" value="${score??''}">`
@@ -735,5 +861,5 @@ const Lab=(()=>{
   <tbody>${[['行为分',r=>num(r.score)],['待复核',r=>r.pending],['评分模式',r=>gradingModes[r.policy.mode]],['AI 裁判',r=>r.judge?.name||'未启用'],...measures].map(([name,val])=>`<tr><th>${name}</th>${selected.map(r=>`<td>${esc(val(r))}</td>`).join('')}</tr>`).join('')}</tbody></table></section>`
  }
  function chooseBase(id){comparison=[id];render()}
- return {open,leave,show,reviewPage,reviewOne,batchReview,markReviews,startFor,archived,importForm,template,manage,switchBook,downloadBook,filterBy,inspect,control,resume,exportData,printReport,link,chooseBase}
+ return {open,leave,show,editStandard,reviewPage,reviewOne,batchReview,markReviews,startFor,archived,importForm,template,manage,switchBook,downloadBook,filterBy,inspect,control,resume,exportData,printReport,link,chooseBase}
 })()

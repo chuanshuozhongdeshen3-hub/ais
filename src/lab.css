@@ -112,3 +112,14 @@
 #lab .grading input[type=number]{max-width:180px}
 #lab .grading select{width:100%}
 #editPolicy{margin:0;padding:0;text-align:left}
+
+.bands{display:grid;grid-template-columns:68px minmax(0,1fr);margin:12px 0;line-height:1.65;font-size:13px}
+.bands>*{padding:7px 10px;border-bottom:1px solid var(--line);white-space:pre-wrap;overflow-wrap:anywhere}
+.bands b{background:#edf7f5;color:#096f65}
+.standardCard details{margin-top:12px}
+#stdNote{margin-top:12px}
+#standardEdit textarea,#singleRubric textarea{height:168px;line-height:1.65}
+#standardEdit label,#bookForm select[aria-label="从模板复制"]{margin-top:12px}
+#standardEdit select{width:100%}
+#stdList .tools{flex-wrap:wrap}
+@media print{.bands{break-inside:avoid}}

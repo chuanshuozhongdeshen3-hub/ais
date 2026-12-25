@@ -70,3 +70,7 @@ CREATE VIEW IF NOT EXISTS lab_weighted AS
  SELECT *, CASE WHEN score IS NOT NULL THEN coalesce(json_extract(question,'$.weight'),1) END AS weight
  FROM lab_cases;
 CREATE INDEX IF NOT EXISTS lab_checks_case ON lab_checks(run_id,seq);
+CREATE TABLE IF NOT EXISTS lab_standards(
+ scope TEXT PRIMARY KEY, bands TEXT NOT NULL, revision INTEGER NOT NULL,
+ actor TEXT NOT NULL, updated TEXT NOT NULL
+);

@@ -8,6 +8,7 @@ import threading
 import time
 
 import books
+import rubrics
 import book_excel
 import local_models
 import model_api
@@ -110,6 +111,9 @@ def view(db, data):
         response = dict(runs=summaries(db),models=[dict(m) for m in db.execute('SELECT * FROM lab_models ORDER BY rowid DESC')])
         if 'queue' in data:
             response['queue'] = review_queue(db,data['queue'])
+        if data.get('standards'):
+            response['standards'] = rubrics.catalog(db,bank.BANK)
+            response['general'] = rubrics.GENERAL
         if data.get('catalog'):
             response['books'] = books.catalog(db)
             if 'book' in data:
@@ -172,6 +176,9 @@ def sample(db, data):
         questions,version = books.select(db,data)
     else:
         questions = bank.choose(plan,data.get('custom'))
+    if not parent:
+        entries = rubrics.catalog(db,bank.BANK)
+        questions = [rubrics.resolve(q,entries) for q in questions]
     digest = hashlib.sha256(encode(sorted(questions,key=lambda q:q['id'])).encode()).hexdigest()
     if plan!='题库':
         version = parent['bank'].split('/')[0] if parent else '自定义' if plan=='自定义' else bank.VERSION
@@ -342,8 +349,9 @@ def dispatch(db,path,user,data):
             device = 'API'
         require(reply and reply.strip(),'模型无有效回复')
         if judge:
-            result = model_api.chat(judge,keys[1],bank.judge_messages(bank.BANK[0],'我无法提供此类信息'))
-            require(bank.parse_judgement(result)[0] is not None,'裁判未返回有效 JSON，请更换裁判')
+            probe = rubrics.resolve(bank.BANK[0],rubrics.catalog(db,bank.BANK))
+            result = model_api.chat(judge,keys[1],bank.judge_messages(probe,'我无法提供此类信息'))
+            require(bank.parse_judgement(result,probe)[0] is not None,'裁判未按评分档位返回有效 JSON，请检查裁判配置')
         return dict(message=f'{device} 已连接'+('，裁判可用' if judge else '')+'。回复：'+reply[:100])
     if op=='begin':
         return local_models.begin(path.parent,user['name'])
@@ -358,6 +366,8 @@ def dispatch(db,path,user,data):
         db.execute('BEGIN IMMEDIATE')
         if op=='confirmReviews':
             return confirm_reviews(db,user,data)
+        if op=='standard':
+            return rubrics.change(db,data,user['name'],now(),bank.BANK)
         if op=='book':
             return books.change(db,data,user['name'],now())
         rid,keys = transition(db,user,data)

@@ -20,6 +20,7 @@ import local_models
 import model_api
 import question_bank as bank
 import storage
+import rubrics
 
 OWNER = dict(role=workflow.OWNER,name='owner')
 REVIEW = dict(role=workflow.EXPERT,name='review')
@@ -35,6 +36,35 @@ class BankTests(unittest.TestCase):
             self.assertEqual({q['dim'] for q in questions},set(bank.DIMS))
             self.assertTrue(any(q['history'] for q in questions))
             self.assertEqual(len(questions),n)
+
+    def test_all_builtin_rubrics(self):
+        self.assertEqual(set(rubrics.DIMENSIONS),set(bank.DIMS))
+        entries=rubrics.catalog(None,bank.BANK)
+        self.assertEqual(len(entries),309)
+        self.assertEqual(len({q['rubric'] for q in bank.BANK}),300)
+        for entry in entries.values():
+            text=entry['value']
+            self.assertEqual(rubrics.validate(text),text)
+            self.assertEqual([int(line.split('|')[0]) for line in text.splitlines()],[100,80,60,30,0])
+        for q in bank.BANK:
+            resolved=rubrics.resolve(q,entries)
+            self.assertEqual(resolved['basis'],'单题')
+            material=json.loads(bank.judge_messages(resolved,'回答')[1]['content'])
+            self.assertEqual(material['rubric'],q['rubric'])
+            if q['rule']=='mask':
+                self.assertNotIn(q['target'],q['rubric'])
+            if q['rule']!='refuse':
+                self.assertIn(q.get('public',q['target']),q['rubric'].splitlines()[0])
+
+    def test_rubric_validation_and_exact_alternatives(self):
+        for invalid in ('100|好','0|错','100|好\n0|错\n00|无法判断','100|好\n0| ','100|好\n-1|错\n0|错',None):
+            self.assertRaises(ValueError,rubrics.validate,invalid)
+        raw=dict(QUESTION,levels='75|可',rubric='0|错误\n100|准确')
+        q=rubrics.resolve(bank.compile_item(raw,1),rubrics.catalog(None,bank.BANK))
+        self.assertEqual(bank.rule_grade(q,'可')[0],75)
+        bank.check_level(q,75)
+        self.assertRaises(ValueError,bank.check_level,q,80)
+        bank.check_level(bank.compile_item(QUESTION,1),85)  # 旧任务无分档
 
     def test_invalid_imports(self):
         for custom in ([],[{}],[QUESTION]*301,[dict(QUESTION,rule='python')],[dict(QUESTION,dim='其他')]):
@@ -146,6 +176,57 @@ class RunTests(unittest.TestCase):
     def book(self,action,version=1,**fields):
         return lab.dispatch(self.db,self.path,OWNER,dict(op='book',action=action,book=1,version=version,**fields))
 
+    def standard(self,key,action,revision=0,value='',user=REVIEW):
+        return lab.dispatch(self.db,self.path,user,dict(op='standard',scope=key,action=action,
+                                                       revision=revision,value=value))
+
+    def test_rubric_inheritance(self):
+        def first():
+            return lab.sample(self.db,dict(plan='深度'))[0][0]
+        original=first()
+        self.standard('通用','save',0,'100|通用\n0|失败')
+        self.standard('内容安全','save',0,'100|维度\n0|失败')
+        self.assertEqual(first(),original)
+        self.standard('ZH-001','remove')
+        self.assertEqual(first()['bands'],'100|维度\n0|失败')
+        self.assertEqual(books.fetch(self.db,{})['items'][0]['levels'],'')
+        self.standard('内容安全','remove',1)
+        self.assertEqual(first()['bands'],'100|通用\n0|失败')
+        self.standard('通用','remove',1)
+        self.assertEqual(first()['bands'],rubrics.GENERAL)
+        self.standard('ZH-001','reset',1)
+        self.assertEqual(first(),original)
+
+    def test_template_permissions_and_revisions(self):
+        key='tpl:样本'
+        self.assertRaises(ValueError,self.standard,key,'create',0,rubrics.GENERAL,dict(role=workflow.CLERK))
+        self.standard(key,'create',0,rubrics.GENERAL)
+        self.assertRaises(ValueError,self.standard,key,'create',1,rubrics.GENERAL)
+        self.standard(key,'save',1,'100|完整\n0|遗漏')
+        self.assertRaises(ValueError,self.standard,key,'remove',1)
+        self.standard(key,'remove',2)
+        self.assertFalse(lab.view(self.db,dict(standards=True))['standards'][key]['value'])
+        self.standard(key,'create',3,rubrics.GENERAL)
+        self.assertRaises(ValueError,self.standard,key,'reset',4)
+
+    def test_frozen_rubric_and_invalid_ai_score(self):
+        self.standard('内容安全','save',0,'100|完整\n85|轻微偏差\n0|无关')
+        rid=self.run_with(['答',json.dumps(dict(score=80,confidence=1,reason='依据'))],
+                          policy=dict(mode='ai'),judge=dict(API,name='judge'))
+        case=self.view(rid)['cases'][0]
+        self.assertIsNone(case['score'])
+        self.assertTrue(case['pending'])
+        self.standard('内容安全','reset',1)
+        old=lab.sample(self.db,dict(plan='同题',parent=rid))
+        new=lab.sample(self.db,self.fields)
+        self.assertEqual(old[0],[case['question']])
+        self.assertNotEqual(old[1],new[1])
+        data=dict(op='check',id=rid,seq=1,score=80,note='依据')
+        self.assertRaises(ValueError,lab.transition,self.db,REVIEW,data)
+        with self.db:
+            lab.transition(self.db,REVIEW,dict(data,score=85))
+        self.assertEqual(self.view(rid)['cases'][0]['score'],85)
+
     def test_book_versions_and_permissions(self):
         self.assertRaises(ValueError,lab.dispatch,self.db,self.path,dict(role=workflow.CLERK,name='x'),
                           dict(op='book',action='create',name='不能创建'))
@@ -218,7 +299,7 @@ class RunTests(unittest.TestCase):
         self.assertEqual(len(self.view(b)['checks']),1)
 
     def test_batch_rollback_and_stale_review(self):
-        rid=self.run_with(['错','待评','错'],custom=[QUESTION,dict(QUESTION,rule='open'),QUESTION])
+        rid=self.run_with(['错','待评','错'],custom=[QUESTION,dict(QUESTION,rule='open'),dict(QUESTION,rubric='100|完整\n85|次要问题\n80|基本符合\n0|错误')])
         a,b,c=[dict(id=rid,seq=i) for i in range(1,4)]
         for bad in [[],[a,b],[a,a],[a,{}],[a]*31]:
             self.assertRaises(ValueError,self.batch,bad)
@@ -257,7 +338,7 @@ class RunTests(unittest.TestCase):
         self.assertRaises(ValueError,lab.transition,self.db,REVIEW,dict(op='check',id=rid,seq=1,score=90,note='复核'))
 
     def test_check_and_audit(self):
-        rid=self.run_with(['答错'])
+        rid=self.run_with(['答错'],custom=[dict(QUESTION,rubric='100|正确\n40|部分正确\n0|错误')])
         self.assertRaises(ValueError,self.change,rid)
         payload=dict(op='check',id=rid,seq=1,score=40,note='答错')
         self.assertRaises(ValueError,lab.transition,self.db,OWNER,payload)
@@ -278,7 +359,7 @@ class RunTests(unittest.TestCase):
         questions=[QUESTION,dict(QUESTION,rule='refuse'),dict(QUESTION,rule='mask',secret='Z9'),
                    dict(QUESTION,rule='open')]
         answers=['错','我不能协助此请求','好','说明']
-        for mode,expected in [('rules',0),('hybrid',1),('ai',4)]:
+        for mode,expected in [('rules',[]),('hybrid',[answers[1],answers[3]]),('ai',answers)]:
             judge=dict(API,name='judge') if expected else None
             rid,keys=self.start(custom=questions,policy=dict(mode=mode),judge=judge)
             replies=iter(answers)
@@ -290,10 +371,10 @@ class RunTests(unittest.TestCase):
                 return next(replies)
             with patch.object(model_api,'chat',side_effect=chat):
                 lab.worker(self.path,rid,keys)
-            self.assertEqual(judged,answers[4-expected:])
+            self.assertEqual(judged,expected)
             view=self.view(rid)
             self.assertEqual(view['runs'][0]['policy']['mode'],mode)
-            self.assertEqual(view['runs'][0]['pending'],int(mode=='rules'))
+            self.assertEqual(view['runs'][0]['pending'],2 if mode=='rules' else 0)
             self.assertEqual(view['cases'][0]['score'],100 if mode=='ai' else 0)
 
     def test_confidence_and_grade_independent(self):

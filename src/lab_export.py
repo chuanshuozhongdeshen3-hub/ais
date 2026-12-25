@@ -54,7 +54,10 @@ def rows(run,view):
         reason = case['reason']
         if case.get('review_flags'):
             reason += '\n复核触发条件 · '+case['review_flags']
-        yield [q['id'],q['dim'],'\n'.join(q['history']+[q['prompt']]),q['expected']+f"\n权重 {q.get('weight',1)} · {q['rule']}",case['answer'],
+        expected = q['expected']
+        if q.get('bands'):
+            expected += '\n'+q['basis']+'评分标准\n'+q['bands']
+        yield [q['id'],q['dim'],'\n'.join(q['history']+[q['prompt']]),expected+f"\n权重 {q.get('weight',1)} · {q['rule']}",case['answer'],
                case['elapsed'],case['auto_score'],reason,case['score'],'是' if case['pending'] else '否',notes,tip]
 
 
@@ -64,7 +67,7 @@ def excel(records,header=7):
     book = (f'<workbook xmlns="{ns}" xmlns:r="{REL}"><sheets><sheet name="{sheet_name}" '
             'sheetId="1" r:id="rId1"/></sheets></workbook>')
     cols = ''.join(f'<col min="{n}" max="{n}" width="{w}" customWidth="1"/>'
-                   for n,w in enumerate([24,22,48,29,50,16,12,40,13,12,42,40],1))
+                   for n,w in enumerate([24,22,48,29,50,16,12,40,13,12,42,40]+([56] if header==1 else []),1))
     sheet = [f'<worksheet xmlns="{ns}"><sheetViews><sheetView workbookViewId="0">'
              f'<pane ySplit="{header}" topLeftCell="A{header+1}" activePane="bottomLeft" state="frozen"/>'
              '</sheetView></sheetViews><cols>'+cols+'</cols><sheetData>']
@@ -77,7 +80,8 @@ def excel(records,header=7):
                 text=clean(str(value)[:32000] if value is not None else None)
                 sheet.append(f'<c t="inlineStr"><is><t xml:space="preserve">{text}</t></is></c>')
         sheet.append('</row>')
-    sheet.append(f'</sheetData><autoFilter ref="A{header}:L{i}"/></worksheet>')
+    last = 'M' if header==1 else 'L'
+    sheet.append(f'</sheetData><autoFilter ref="A{header}:{last}{i}"/></worksheet>')
     return package('xl/workbook.xml',{
         'xl/workbook.xml':('spreadsheetml.sheet.main',book),
         'xl/_rels/workbook.xml.rels':(None,relationship('worksheets/sheet1.xml','worksheet')),
