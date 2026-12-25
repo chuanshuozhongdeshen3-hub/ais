@@ -1,4 +1,4 @@
-"""知衡三人协作助手。每人使用独立克隆，共同维护 main。"""
+"""知衡三人协作助手。各自推送个人分支，通过 PR 整合到 main。"""
 import argparse
 import os
 import re
@@ -12,6 +12,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 REPO = "chuanshuozhongdeshen3-hub/ais"
 URL = "https://github.com/" + REPO
+BRANCHES = ("dev/chuanshuozhongdeshen3-hub", "dev/efghgdry", "dev/member3")
 
 
 def git(*args, capture=False):
@@ -36,8 +37,17 @@ def check_repo():
         urls = read("remote", "get-url", *opts, "--all", "origin").splitlines()
         if len(urls) != 1 or urls[0].removesuffix(".git") not in allowed:
             raise ValueError("origin 与团队仓库不符，请核对 git remote -v。")
-    if read("branch", "--show-current") != "main":
-        raise ValueError("请在 ais 的 main 上运行。助手不会自动切换分支。")
+
+
+def current():
+    return read("branch", "--show-current")
+
+
+def personal():
+    target = read("config", "--local", "--default", "", "--get", "ais.branch")
+    if target not in BRANCHES or current() != target:
+        raise ValueError("当前不在绑定的个人分支，请先运行 01。禁止直接提交 main。")
+    return target
 
 
 def idle():
@@ -55,7 +65,8 @@ def clean():
 
 
 def fetch():
-    git("fetch", "origin", "refs/heads/main:refs/remotes/origin/main")
+    git("fetch", "origin", *[f"refs/heads/{b}:refs/remotes/origin/{b}"
+                             for b in ("main", *BRANCHES)])
 
 
 def overview():
@@ -63,8 +74,12 @@ def overview():
     git("status", "-sb")
     print("团队新提交（最多 15 条）", flush=True)
     git("log", "--oneline", "-15", "HEAD..origin/main")
-    print("本地待上传提交", flush=True)
-    git("log", "--oneline", "origin/main..HEAD")
+    if current() in BRANCHES:
+        print("本地待上传提交", flush=True)
+        git("log", "--oneline", f"origin/{current()}..HEAD")
+    for b in BRANCHES:
+        print(f"{b} 尚未整合的提交（最多 10 条）", flush=True)
+        git("log", "--oneline", "-10", f"origin/main..origin/{b}")
 
 
 def initialize():
@@ -74,13 +89,35 @@ def initialize():
     git("--version")
     print(sys.version, flush=True)
     subprocess.run(["node", "--version"], check=True)
-    overview()
-    print("检查完成。开始工作前运行 02。")
+    clean()
+    fetch()
+    for i, b in enumerate(BRANCHES, 1):
+        print(i, b)
+    choice = input("选择自己的编号：").strip()
+    if choice not in ("1", "2", "3"):
+        raise ValueError("请选择 1、2 或 3。")
+    target = BRANCHES[int(choice)-1]
+    if current() not in ("main", target):
+        raise ValueError("请先切回 main，核对个人分支后再初始化。")
+    if current() == "main" and read("rev-list", "origin/main..HEAD"):
+        raise ValueError("本地 main 有未整合提交，请先核对。")
+    confirm(f"确认绑定本地仓库并切换至 {target} 吗？")
+    if read("branch", "--list", target):
+        git("switch", target)
+    else:
+        git("switch", "--track", "origin/" + target)
+    git("config", "--local", "ais.branch", target)
+    sync()
 
 
 def sync():
     clean()
     fetch()
+    if current() == "main":
+        git("merge", "--ff-only", "origin/main")
+        return
+    target = personal()
+    git("merge", "--ff-only", "origin/" + target)
     if read("rev-list", "HEAD..origin/main"):
         git("log", "--oneline", "-15", "HEAD..origin/main")
         if read("rev-list", "origin/main..HEAD"):
@@ -143,26 +180,40 @@ def verify_commit(sha):
 
 def submit():
     idle()
+    target = personal()
+    remote = "origin/" + target
     save()
     fetch()
-    if read("rev-list", "HEAD..origin/main"):
-        raise ValueError("同事有新提交，本地工作已保留。请在工作区干净后执行 02，再运行 03。")
+    if read("rev-list", "HEAD.." + remote):
+        raise ValueError("远端个人分支有新提交，请核对并运行 02。")
     sha = read("rev-parse", "HEAD")
-    if sha == read("rev-parse", "origin/main"):
+    if sha == read("rev-parse", remote):
         print("没有待上传的提交。")
+        compare(target)
         return
-    pending = "origin/main.." + sha
+    pending = remote + ".." + sha
     git("log", "--oneline", pending)
-    git("diff", "--stat", "origin/main", sha)
-    check_files(read("log", "--format=", "--name-only", "--no-renames", "-z", pending).split("\0"))
-    confirm("确认全部待上传提交均可公开？测试通过后将直接推送到 main")
+    git("diff", "--stat", remote, sha)
+    check_files(read("log", "--format=", "--name-only", "--no-renames", "-z", pending, "^origin/main").split("\0"))
+    confirm(f"确认全部待上传提交均可公开？测试通过后将推送到 {target}")
     verify_commit(sha)
     if read("rev-parse", "HEAD") != sha:
         raise ValueError("测试期间本地提交发生变化，请重新运行 03。")
-    git("push", "origin", sha + ":refs/heads/main")
+    git("push", "origin", sha + ":refs/heads/" + target)
+    compare(target)
+
+
+def compare(target):
+    if read("rev-list", f"origin/main..origin/{target}"):
+        link = URL + "/compare/main..." + target + "?expand=1"
+        print("准备整合时打开此链接创建或查看 PR", link)
+        if input("现在打开网页吗？[y/N] ").strip().lower() == "y":
+            webbrowser.open(link)
 
 
 def release():
+    if current() != "main":
+        raise ValueError("只允许在已整合的 main 发布。")
     clean()
     fetch()
     sha = read("rev-parse", "HEAD")
@@ -195,7 +246,7 @@ def main():
     os.chdir(ROOT)
     if action != "test":
         check_repo()
-        print(f"目录 {ROOT}   分支 main", flush=True)
+        print(f"目录 {ROOT}   分支 {current()}", flush=True)
     actions[action]()
 
 
