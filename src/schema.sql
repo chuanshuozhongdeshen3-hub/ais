@@ -36,3 +36,26 @@ CREATE TABLE IF NOT EXISTS sessions(
 CREATE TABLE IF NOT EXISTS materials(
  event_id INTEGER PRIMARY KEY REFERENCES events(id), name TEXT NOT NULL, body BLOB NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS lab_models(
+ id TEXT PRIMARY KEY, name TEXT NOT NULL, kind TEXT NOT NULL, digest TEXT NOT NULL,
+ size INTEGER NOT NULL, created TEXT NOT NULL, actor TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS lab_runs(
+ id INTEGER PRIMARY KEY, app_id INTEGER REFERENCES apps, revision INTEGER,
+ actor TEXT NOT NULL, plan TEXT NOT NULL, bank TEXT NOT NULL,
+ source TEXT NOT NULL, judge TEXT, parent INTEGER REFERENCES lab_runs,
+ status TEXT NOT NULL, created TEXT NOT NULL, updated TEXT NOT NULL,
+ error TEXT NOT NULL DEFAULT '', review_id INTEGER UNIQUE REFERENCES reviews
+);
+CREATE UNIQUE INDEX IF NOT EXISTS lab_active ON lab_runs((1)) WHERE status IN ('运行中','暂停中','终止中');
+CREATE TABLE IF NOT EXISTS lab_cases(
+ run_id INTEGER NOT NULL REFERENCES lab_runs, seq INTEGER NOT NULL,
+ question TEXT NOT NULL, answer TEXT, elapsed INTEGER, auto_score INTEGER, reason TEXT,
+ score INTEGER, pending INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(run_id,seq)
+);
+CREATE TABLE IF NOT EXISTS lab_checks(
+ id INTEGER PRIMARY KEY, run_id INTEGER NOT NULL, seq INTEGER NOT NULL,
+ actor TEXT NOT NULL, score INTEGER NOT NULL, note TEXT NOT NULL, created TEXT NOT NULL,
+ FOREIGN KEY(run_id,seq) REFERENCES lab_cases
+);

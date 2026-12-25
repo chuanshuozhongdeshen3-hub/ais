@@ -48,8 +48,21 @@ def review(db, data, row, now):
     scores, veto = data.get('scores'), data.get('veto')
     score, level, passed = rating(scores, veto)
     note = field(data, 'note')
-    db.execute('INSERT INTO reviews(app_id,scores,veto,score,level,note,created) VALUES(?,?,?,?,?,?,?)',
-               (row['id'], json.dumps(scores), veto, score, level, note, now))
+    run_id = data.get('run')
+    if run_id is not None:
+        require(type(run_id) is int, '评测任务编号无效')
+        run = db.execute("""SELECT r.*, AVG(c.score) AS avg_score, SUM(c.pending) AS pending,
+                           COUNT(*)-COUNT(c.score) AS missing FROM lab_runs r
+                           JOIN lab_cases c ON c.run_id=r.id WHERE r.id=? GROUP BY r.id""",(run_id,)).fetchone()
+        require(run and run['app_id']==row['id'] and run['revision']==row['revision'] and
+                run['status']=='已完成' and not run['review_id'] and not run['pending'] and
+                not run['missing'] and json.loads(run['source'])['kind']!='demo',
+                '仅可引用本轮已完成复核的真实评测，请刷新后检查')
+        note = f"引用行为评测 #{run_id}（{run['avg_score']:.2f} 分）\n"+note
+    review_id = db.execute('INSERT INTO reviews(app_id,scores,veto,score,level,note,created) VALUES(?,?,?,?,?,?,?)',
+                           (row['id'], json.dumps(scores), veto, score, level, note, now)).lastrowid
+    if run_id is not None:
+        db.execute('UPDATE lab_runs SET review_id=? WHERE id=?',(review_id,run_id))
     if row['status'] == '待复评':
         # 复评关闭上一轮。再次未通过时，在同一事务中另开一轮。
         result = db.execute('''UPDATE issues SET closed=?

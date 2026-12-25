@@ -1,6 +1,17 @@
 .work/
 .workreport/
 __pycache__/
-*.sqlite*
 *.spec
+.venv/
+/src/build/
+/src/dist/
 
+# 本地评测数据、凭据和权重
+*.sqlite*
+.env
+.env.*
+!.env.example
+.venv-lab/
+lab-models/
+*.safetensors
+*.gguf

@@ -12,6 +12,9 @@ from urllib.parse import quote
 import webbrowser
 
 import accounts
+import lab
+import lab_export
+import local_models
 import storage
 from scoring import DIMENSIONS, WEIGHTS, PASS_SCORE, is_passed
 from ledger_workflow import ROLES, RULES, change, require
@@ -24,8 +27,11 @@ DB = HOME / 'ledger.sqlite'
 def snapshot(db):
     data={t:[dict(r) for r in db.execute('SELECT * FROM '+t+' ORDER BY rowid DESC')]
           for t in ('apps','reviews','issues','filings','events')}
+    linked=dict(db.execute('SELECT review_id,id FROM lab_runs WHERE review_id IS NOT NULL'))
     for review in data['reviews']:
         review['passed'] = is_passed(review['score'], review['veto'])
+        if review['id'] in linked:
+            review['run'] = linked[review['id']]
     data['materials']=[dict(r) for r in db.execute(
         'SELECT event_id,name,length(body) AS size FROM materials ORDER BY event_id DESC')]
     return dict(data,roles=ROLES,rules=RULES,weights=WEIGHTS,dims=DIMENSIONS,passScore=PASS_SCORE,
@@ -66,12 +72,14 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if not self.local():
             return self.reply({},403)
-        static={'/':('index.html','text/html'),'/ledger.js':('ledger.js','text/javascript'),'/ui.js':('ui.js','text/javascript'),'/style.css':('style.css','text/css')}
+        static={'/':('index.html','text/html'),'/ledger.js':('ledger.js','text/javascript'),'/ui.js':('ui.js','text/javascript'),'/style.css':('style.css','text/css'),
+                '/lab.js':('lab.js','text/javascript'),'/lab.css':('lab.css','text/css')}
         if self.path in static:
             fn,kind=static[self.path]
             return self.reply((ASSETS/fn).read_bytes(),kind=kind)
         download=re.fullmatch(r'/materials/([0-9]{1,15})',self.path)
-        if not download and self.path!='/api':
+        report=re.fullmatch(r'/reports/([0-9]{1,15})\.(docx|xlsx)',self.path)
+        if not download and not report and self.path!='/api':
             return self.reply({},404)
         db=storage.connect(DB)
         try:
@@ -79,6 +87,18 @@ class Handler(BaseHTTPRequestHandler):
             user=accounts.current(db,self.session_token())
             if not user:
                 return self.reply({'error':'请先登录'},401)
+            if report:
+                rid,ext=int(report[1]),report[2]
+                try:
+                    view=lab.view(db,dict(id=rid))
+                    run=next(r for r in view['runs'] if r['id']==rid)
+                except (ValueError,StopIteration):
+                    return self.reply({},404)
+                row=db.execute('SELECT name,version FROM apps WHERE id=?',(run['app_id'],)).fetchone()
+                view['app']=' · '.join(row) if row else '独立评测'
+                build=lab_export.word if ext=='docx' else lab_export.excel
+                return self.reply(build(lab_export.rows(run,view)),kind='application/octet-stream',
+                                  headers={'Content-Disposition':f'attachment; filename="ZhiHeng-{rid}.{ext}"'})
             if download:
                 row=db.execute('SELECT name,body FROM materials WHERE event_id=?',(download[1],)).fetchone()
                 if not row:
@@ -91,18 +111,33 @@ class Handler(BaseHTTPRequestHandler):
             db.close()
 
     def do_POST(self):
-        if (not self.local() or self.path not in ['/api','/login','/logout','/password']
-                or self.headers.get('Content-Type')!='application/json'
+        upload=re.fullmatch(r'/upload/([a-f0-9]{32})/([a-zA-Z0-9_.-]{1,96})',self.path)
+        if (not self.local() or (not upload and self.path not in ['/api','/login','/logout','/password','/lab'])
+                or self.headers.get('Content-Type')!=('application/octet-stream' if upload else 'application/json')
                 or self.headers.get('Origin')!='http://'+self.headers.get('Host','')):
             return self.reply({},403)
         db=storage.connect(DB)
         try:
             size=int(self.headers.get('Content-Length',0))
-            limit=7*1024*1024 if self.path=='/api' else 8192
+            if upload:
+                user=accounts.current(db,self.session_token())
+                if not user:
+                    return self.reply({'error':'请重新登录'},401)
+                require(user['role'] in ROLES[:2] and self.headers.get('X-Operator')==user['name'],'当前岗位不能导入模型')
+                self.connection.settimeout(120)
+                local_models.upload(DB.parent,user['name'],upload[1],upload[2],size,self.rfile)
+                return self.reply({'ok':True})
+            limit=7*1024*1024 if self.path in ('/api','/lab') else 8192
             require(0<size<=limit,'请求过大或格式错误，请检查附件')
             data=json.loads(self.rfile.read(size))
             require(isinstance(data,dict),'请求格式错误')
             token=self.session_token()
+            if self.path=='/lab':
+                user=accounts.current(db,token)
+                if not user:
+                    return self.reply({'error':'请重新登录'},401)
+                require(data.get('operator')==user['name'],'当前账号已变更，请刷新后操作')
+                return self.reply(lab.dispatch(db,DB,user,data))
             headers={}
             result={'ok':True}
             with db:
@@ -130,6 +165,8 @@ class Handler(BaseHTTPRequestHandler):
             self.reply({'error':str(e) if type(e) is ValueError else '输入格式错误'},400)
         except sqlite3.OperationalError:
             self.reply({'error':'数据库暂不可写，请检查目录权限并重试'},503)
+        except OSError:
+            self.reply({'error':'本机文件读写或推理进程启动失败，请检查可用空间及 Python 环境'},400)
         finally:
             db.close()
 
@@ -140,10 +177,28 @@ if __name__=='__main__':
     ap.add_argument('--no-browser',action='store_true')
     ap.add_argument('--empty',action='store_true',help='首次运行不载入演示数据')
     args=ap.parse_args()
+    # 避免再次打开单机程序时误将正在运行的任务标记为中断。
+    if sys.platform=='win32':
+        import msvcrt
+        instance = DB.with_suffix('.sqlite.lock').open('a+b')
+        try:
+            msvcrt.locking(instance.fileno(),msvcrt.LK_NBLCK,1)
+        except OSError:
+            instance.seek(1)
+            existing = instance.read().decode('ascii',errors='ignore')
+            if not args.no_browser and re.fullmatch(r'http://127\.0\.0\.1:\d{1,5}/',existing):
+                webbrowser.open(existing)
+            sys.exit('ZhiHeng is already running')
     storage.init(DB, empty=args.empty)
+    lab.recover(DB)
     try: server=ThreadingHTTPServer(('127.0.0.1',args.port),Handler)
     except OSError: server=ThreadingHTTPServer(('127.0.0.1',0),Handler)
     url=f'http://127.0.0.1:{server.server_port}/'
+    if sys.platform=='win32':
+        instance.seek(1)
+        instance.truncate()
+        instance.write(url.encode('ascii'))
+        instance.flush()
     print('AI Ledger |',url,'| Ctrl+C to stop',flush=True)
     if not args.no_browser: webbrowser.open(url)
     try: server.serve_forever()
