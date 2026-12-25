@@ -123,3 +123,156 @@
 #standardEdit select{width:100%}
 #stdList .tools{flex-wrap:wrap}
 @media print{.bands{break-inside:avoid}}
+
+/* Harness 配置与成对实验 */
+.hCard,.experiments .modelRow{flex-wrap:wrap}
+.hCard p{margin:6px 0 0}
+.hPicker{border-top:1px solid var(--line);padding-top:16px;margin-top:16px}
+#lab .hPicker select{max-width:100%;margin-top:10px}
+.hPicker .check input{flex:none}
+#profileEdit .hint,#profileEdit textarea,.systemText,.systemText summary,#pairEvidence details{line-height:1.7}
+#profileEdit textarea{height:116px}
+#profileEdit .foot{position:sticky;bottom:0;background:white;padding:10px 0;flex-wrap:wrap}
+#profileEdit .panel{background:#f8fafb}
+#inner details summary{cursor:pointer;color:var(--green)}
+#inner details{margin:14px 0}
+.systemText .note,#systemPreview{max-height:340px;overflow:auto;white-space:pre-wrap}
+#systemPreview[hidden]{display:none}
+.experiments{max-height:335px;overflow:auto;margin-top:12px}
+.hGroups>div{background:#f4f7fa;padding:16px;border-radius:10px;min-width:0}
+.hGroups>div+div{background:#edf8f5}
+.hGroups .bar{margin:14px 0;width:100%}
+.changeCounts{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin:18px 0}
+.changeCounts button{margin:0;padding:14px 16px;border:1px solid transparent;text-align:left}
+.changeCounts button:not([class]),.changeCounts button[class=""]{color:#08705e;background:#e6f6f1}
+.changeCounts button[aria-pressed=true],.changeCounts button:hover{border-color:currentColor}
+.changeCounts b{display:block;font-size:26px;color:inherit;margin-top:7px}
+.dimensionTable summary{font-size:14px}
+#diffRows .clip{white-space:normal;min-width:140px}
+dialog:has(#pairEvidence){width:960px}
+#pairEvidence .panel{min-width:0;margin:0}
+#pairEvidence .note{white-space:pre-wrap;overflow-wrap:anywhere}
+#pairEvidence .hint{margin-top:13px}
+@media(max-width:960px){.changeCounts{grid-template-columns:repeat(3,1fr);gap:6px}.changeCounts button{padding:10px}}
+@media(max-width:740px){#lab .hGroups,#pairEvidence .grid{grid-template-columns:1fr}.hCard .tools{flex-wrap:wrap}.changeCounts b{font-size:20px}}
+@media print{#printReport .systemText .note{max-height:none;overflow:visible}}
+@media(max-width:740px){
+ #diffRows table,#diffRows tbody{display:block;white-space:normal}
+ #diffRows thead{display:none}
+ #diffRows tr{display:grid;grid-template-columns:repeat(3,1fr);padding:12px 16px;border-top:1px solid var(--line);gap:8px}
+ #diffRows td,#diffRows .clip{padding:0;border:0;min-width:0;max-width:none}
+ #diffRows td:nth-child(1){grid-column:1/3}
+ #diffRows td:nth-child(2){grid-column:1/4}
+ #diffRows td:nth-child(3)::before{content:"原生 "}
+ #diffRows td:nth-child(4)::before{content:"配置 "}
+ #diffRows td:nth-child(5)::before{content:"分差 "}
+ #diffRows td:nth-child(6){grid-area:1/3;text-align:right}
+ #diffRows td:nth-child(7){grid-column:1/4;text-align:right}
+}
+
+/* V3.4 实验中心 */
+.studyChoices{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+#lab .studyChoices .panel{display:flex;flex-direction:column;align-items:start;padding:20px;border-top:3px solid #53aea0}
+.studyChoices p{flex:1}
+#lab .studyChoices .link{margin:0}
+#studyOptions label,#crossFields h3,.studyHead details,.findings,#cellStats details{margin-top:12px}
+#moreProfiles,.findings,.studyQueue{max-height:340px;overflow:auto}
+#moreProfiles input{flex:none}
+#lab .moreModel,.findings article{background:#f6f9fa;border:1px solid var(--line);border-radius:10px;padding:14px;margin:10px 0}
+.findings blockquote{white-space:pre-wrap;font-size:14px;background:white;color:#20425b;border-left:3px solid #e4b467;margin:10px 0;padding:9px 14px}
+.findings article{font-size:13px;line-height:1.7}
+.studyHead .progress{margin:14px 0}
+.studyHead .flex{flex-wrap:wrap}
+.studyMetrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(112px,1fr));gap:10px;margin:14px 0}
+.studyMetrics>div{background:#f4f7fa;color:var(--gray);font-size:13px;padding:13px;border-radius:9px}
+.studyMetrics b{display:block;margin-top:8px;font:600 21px Arial}
+.studyMetrics>div:first-child{background:#e6f6f1}
+.studyMetrics>div:first-child b{color:var(--green)}
+#lab .cellPick{margin:0;font:inherit;color:var(--green);background:white;padding:8px 10px;border:1px solid var(--line)}
+#lab .cellPick[aria-pressed=true]{background:#e9f8f5;border-color:#169885;font-weight:600}
+.studyMatrix td{padding-block:8px}
+#studyRows .clip,#studyRows td:not(:first-child):not(:last-child){white-space:normal;min-width:92px;overflow-wrap:anywhere}
+#studyRows .clip{min-width:152px}
+#studyRows .tag{white-space:nowrap;margin:2px}
+dialog:has(#roundEvidence){width:920px}
+#roundEvidence .panel{margin:0;min-width:0}
+#roundEvidence .hint{margin-top:14px}
+#roundEvidence .note{white-space:pre-wrap;overflow-wrap:anywhere}
+@media(max-width:1150px){.studyChoices{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:740px){.studyChoices,#roundEvidence .grid{grid-template-columns:1fr}.studyChoices{gap:0}#lab .studyChoices .panel{padding:15px}.studyHead .exports{display:flex}}
+
+.roundPlot,.roundPlot>div{display:grid;align-items:center;gap:6px 12px;font-size:13px;grid-template-columns:65px minmax(0,1fr)}
+.roundPlot>div{grid-template-columns:minmax(0,1fr) 52px}
+.scoreTrack{background:#eef3f6;height:9px;border-radius:3px;overflow:hidden}
+.scoreTrack i{display:block;height:100%;background:#139d89}
+.scoreTrack .refBar{background:#9aafbf}
+@media(max-width:740px){
+ #lab .studyMatrix td,#lab .studyMatrix th{padding:8px}
+ #lab .studyMatrix .cellPick{padding:7px}
+ #studyRows table,#studyRows tbody{display:block;white-space:normal}
+ #studyRows thead{display:none}
+ #studyRows tr{display:grid;grid-template-columns:1fr 1fr;padding:15px;border-top:1px solid var(--line);gap:9px}
+ #studyRows tr td,#studyRows tr td.clip{padding:0;border:0;max-width:none}
+ #studyRows td:first-child,#studyRows td.clip,#studyRows td.studyFlags{grid-column:1/3}
+ #studyRows td:first-child .sub{display:inline;margin-left:10px}
+ #studyRows td[data-key]::before{display:block;color:var(--gray);content:attr(data-key);margin-bottom:4px}
+ #studyRows td:last-child{grid-area:1/2;text-align:right}
+ #studyRows tr td:first-child{grid-column:1}
+}
+
+/* Agent 任务与轨迹 */
+#lab .labTabs{gap:16px;flex-wrap:wrap;row-gap:3px}
+.agentIntro{background:linear-gradient(110deg,#102d40,#125356);color:#fff;display:flex;align-items:center;justify-content:space-between;border-radius:16px;padding:30px 5%;gap:25px;margin-bottom:20px}
+.agentIntro small{color:#94ebd5;letter-spacing:2px}
+.agentIntro h2{margin:12px 0;font-size:24px}
+.agentIntro p{line-height:1.7;color:#c6dee6;max-width:480px}
+.agentIntro button{background:#92f2d9;border:0;padding:11px 20px;color:#0d393a;margin:4px 0}
+.agentFlow{display:grid;gap:4px;text-align:center;min-width:225px;margin-right:5%}
+.agentFlow span{background:#ffffff12;border:1px solid #ffffff3d;padding:10px 15px;border-radius:10px}
+.agentFlow i{color:#83e6cf;font-style:normal}
+#agentForm select{max-width:100%}
+#agentForm label:not(.check){margin-top:14px}
+#agentForm .tools,.agentActions .tools{flex-wrap:wrap}
+#agentForm .check input{flex:none}
+#agentForm details,#agentForm .hint,.agentActions{margin:14px 0}
+.agentScenario{display:flex;align-items:center;justify-content:space-between;gap:10px;border-top:1px solid var(--line);padding:14px 0}
+.agentScenario label,#agentForm .check{margin:0}
+.agentScenario .sub{display:block;line-height:1.65}
+#caseJson{height:42vh;line-height:1.6;font:14px/1.55 Consolas,monospace;tab-size:2}
+#editScenario details,#editScenario label,.agentDetail details{margin:14px 0}
+#bridgeSchema .note,#bridgePermissions{max-height:180px;overflow:auto;white-space:pre-wrap}
+#bridgeMsg{color:#9f372b}
+#agentForm .runPreview{max-height:calc(100vh - 45px);overflow:auto}
+#agentForm #agentError:empty{margin:0}
+.agentMetrics>div:nth-child(2){background:#ecf2ff}
+.agentDetail{line-height:1.6}
+.agentDetail details{cursor:pointer;color:#086e65}
+.agentDetail .note{white-space:pre-wrap;word-break:break-word}
+.agentDetail .hint{margin-top:9px}
+.agentEvent{border-left:3px solid #91a9bb;background:#f5f8fb;border-radius:5px;padding:12px 16px;margin:10px 0;font-size:14px}
+.agentEvent.user{margin-top:20px}
+.agentEvent.answer{background:#edf8f5;border-left-color:#168574}
+.agentEvent.tool{background:#f2f6fe;border-left-color:#759ad8}
+.agentEvent.limit,.agentEvent.error,.agentEvent.missing{background:#fff3df;border-left-color:#e9b154}
+dialog:has(.agentDetail){width:820px}
+@media(max-width:740px){
+ .agentFlow{display:none}
+ .agentIntro{padding:22px}
+ #agentForm .runPreview{max-height:none}
+ .agentRows,.agentRows tbody{display:block;white-space:normal}
+ .agentRows thead{display:none}
+ .agentRows tr{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding:14px 18px;border-top:1px solid var(--line)}
+ #lab .agentRows td{padding:0;max-width:none;min-width:0;border:0}
+ .agentRows td:first-child{grid-column:1/4}
+ .agentRows td[data-label]::before{content:attr(data-label);display:block;color:var(--gray);margin-bottom:4px}
+ .agentRows td:last-child{grid-column:1/4;text-align:right}
+}
+@media print{.agentActions{display:none}.agentEvent{break-inside:avoid}}
+
+.agentCompare{display:flex;align-items:end;gap:12px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:14px}
+.agentCompare label{flex:1;min-width:min(100%,260px);margin:0}
+.agentCompare select{width:100%}
+dialog:has(#agentContrast){width:940px}
+#agentContrast td,#agentContrast th{padding:13px 12px}
+.agentEvent.invalid{background:#fff3df;border-left-color:#e9b154}
+@media print{.agentCompare{display:none}}

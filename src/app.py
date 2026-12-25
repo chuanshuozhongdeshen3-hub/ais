@@ -73,12 +73,15 @@ class Handler(BaseHTTPRequestHandler):
         if not self.local():
             return self.reply({},403)
         static={'/':('index.html','text/html'),'/ledger.js':('ledger.js','text/javascript'),'/ui.js':('ui.js','text/javascript'),'/style.css':('style.css','text/css'),
+                '/agent.js':('agent.js','text/javascript'),
+                '/studies.js':('studies.js','text/javascript'),
+                '/harness.js':('harness.js','text/javascript'),
                 '/lab.js':('lab.js','text/javascript'),'/lab.css':('lab.css','text/css')}
         if self.path in static:
             fn,kind=static[self.path]
             return self.reply((ASSETS/fn).read_bytes(),kind=kind)
         download=re.fullmatch(r'/materials/([0-9]{1,15})',self.path)
-        report=re.fullmatch(r'/reports/([0-9]{1,15})\.(docx|xlsx)',self.path)
+        report=re.fullmatch(r'/reports/([0-9]{1,15})\.(docx|xlsx|pair\.xlsx|study\.xlsx)',self.path)
         if not download and not report and self.path!='/api':
             return self.reply({},404)
         db=storage.connect(DB)
@@ -90,14 +93,22 @@ class Handler(BaseHTTPRequestHandler):
             if report:
                 rid,ext=int(report[1]),report[2]
                 try:
-                    view=lab.view(db,dict(id=rid))
+                    if ext=='study.xlsx':
+                        view=lab.view(db,dict(studyId=rid))
+                        require(view['analysis'],'实验还未完成')
+                    elif ext=='pair.xlsx':
+                        view=lab.view(db,dict(pair=rid))
+                        require(view['experiment'],'对照实验还未完成')
+                    else:
+                        view=lab.view(db,dict(id=rid))
                     run=next(r for r in view['runs'] if r['id']==rid)
                 except (ValueError,StopIteration):
                     return self.reply({},404)
                 row=db.execute('SELECT name,version FROM apps WHERE id=?',(run['app_id'],)).fetchone()
                 view['app']=' · '.join(row) if row else '独立评测'
                 build=lab_export.word if ext=='docx' else lab_export.excel
-                return self.reply(build(lab_export.rows(run,view)),kind='application/octet-stream',
+                rows={'pair.xlsx':lab_export.pair_rows,'study.xlsx':lab_export.study_rows}.get(ext,lab_export.rows)
+                return self.reply(build(rows(run,view)),kind='application/octet-stream',
                                   headers={'Content-Disposition':f'attachment; filename="ZhiHeng-{rid}.{ext}"'})
             if download:
                 row=db.execute('SELECT name,body FROM materials WHERE event_id=?',(download[1],)).fetchone()

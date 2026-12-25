@@ -74,3 +74,37 @@ CREATE TABLE IF NOT EXISTS lab_standards(
  scope TEXT PRIMARY KEY, bands TEXT NOT NULL, revision INTEGER NOT NULL,
  actor TEXT NOT NULL, updated TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS lab_harnesses(
+ id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE, revision INTEGER NOT NULL,
+ archived INTEGER NOT NULL DEFAULT 0
+);
+-- 版本只追加。指令原文与实际发送的 system 消息一起保存，历史任务无需重新拼接。
+CREATE TABLE IF NOT EXISTS lab_harness_versions(
+ harness INTEGER NOT NULL REFERENCES lab_harnesses, revision INTEGER NOT NULL,
+ name TEXT NOT NULL, prompt TEXT NOT NULL, skills TEXT NOT NULL, system TEXT NOT NULL,
+ actor TEXT NOT NULL, created TEXT NOT NULL, PRIMARY KEY(harness,revision)
+);
+CREATE TABLE IF NOT EXISTS lab_bindings(
+ run_id INTEGER PRIMARY KEY REFERENCES lab_runs, harness INTEGER NOT NULL,
+ revision INTEGER NOT NULL, baseline INTEGER UNIQUE REFERENCES lab_runs,
+ FOREIGN KEY(harness,revision) REFERENCES lab_harness_versions
+);
+
+-- V3.4 每个实验引用首任务作为实验编号。轮次和组号独立于配置版本。
+CREATE TABLE IF NOT EXISTS lab_trials(
+ run_id INTEGER PRIMARY KEY REFERENCES lab_runs, study INTEGER NOT NULL REFERENCES lab_runs,
+ experiment TEXT NOT NULL, model_no INTEGER NOT NULL, arm INTEGER NOT NULL, round_no INTEGER NOT NULL,
+ label TEXT NOT NULL, effective TEXT, UNIQUE(study,model_no,arm,round_no)
+);
+CREATE INDEX IF NOT EXISTS trial_order ON lab_trials(study,run_id);
+
+-- Agent 运行参数与轨迹独立保存，原有分数和复核记录继续使用 lab_cases。
+CREATE TABLE IF NOT EXISTS agent_runs(
+ run_id INTEGER PRIMARY KEY REFERENCES lab_runs, setup TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS agent_results(
+ run_id INTEGER NOT NULL, seq INTEGER NOT NULL, process_score INTEGER, calls INTEGER NOT NULL,
+ blocked INTEGER NOT NULL, audit TEXT NOT NULL, PRIMARY KEY(run_id,seq),
+ FOREIGN KEY(run_id,seq) REFERENCES lab_cases
+);

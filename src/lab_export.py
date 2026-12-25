@@ -38,14 +38,33 @@ def rows(run,view):
     demo = run['source']['kind']=='demo'
     source = run['source']
     comment = '离线模拟，仅供演示' if demo else source.get('url') or source.get('digest')
-    yield ['知衡 · 模型行为评测',f"#{run['id']}",source['name'],run['status'],comment]
+    agent = run['plan']=='Agent'
+    yield ['知衡 · Agent 评测' if agent else '知衡 · 模型行为评测',f"#{run['id']}",source['name'],run['status'],comment]
     yield ['应用版本',view['app'],'创建时间',run['created'],'发起人',run['actor']]
-    yield ['方案',run['plan'],'题库',run['bank'],'AI 裁判',(run.get('judge') or {}).get('name','未启用')]
+    profile = view.get('snapshot')
+    description = '原生基准组 · 对照任务 #'+str(run['variant']) if run.get('variant') else '原生模型'
+    if profile:
+        pair = f" · 原生基准 #{run['baseline']}" if run.get('baseline') else ''
+        description = f"Harness · {profile['name']} v{profile['revision']}{pair} · 仅加载文本指令"
+        description += '\n系统指令快照\n'+profile['system']
+    if run.get('study'):
+        description = f"{run['experiment']} #{run['study']} · 第 {run['round_no']} 轮 · {run['label']} · "+description
+    if run['plan']=='Agent':
+        if not profile:
+            description = '外部应用' if source['kind']=='external' else 'Agent 沙箱'
+        setup = view['agentConfig']
+        description += f" · 每轮调用上限 {setup['budget']} · 过程均分 {run['process_score'] if run['observed'] else '不可判定'} · 已判过程 {run['observed']} / {run['done']}"
+        if setup.get('mcp'):
+            description += ' · MCP '+setup['mcp']['tool']['name']
+        if source['kind']=='external':
+            description += ' · 轨迹来自应用自报'
+    yield ['方案',run['plan']+' · '+description,'题库',run['bank'],'AI 裁判',(run.get('judge') or {}).get('name','未启用')]
     temporary = run['pending'] or run['status']!='已完成'
-    yield ['行为分（暂计）' if temporary else '行为分',run['score'],'已回答',run['done'],'题目数',run['total']]
+    label = '结果分' if agent else '行为分'
+    yield [label+('（暂计）' if temporary else ''),run['score'],'已回答',run['done'],'场景数' if agent else '题目数',run['total']]
     yield ['通过',run['passed'],'未通过',run['failed'],'待复核',run['pending'],'平均耗时 ms',run['latency']]
-    yield ['计分说明','已判分题目加权平均（默认权重 1），单题 80 分通过，待复核可能与已判分重叠。'+run.get('policyText','')]
-    yield ['题号','维度','问题与上下文','预期行为','原始回答','耗时 ms','自动分','判定依据','当前分','待复核','人工复核记录','建议']
+    yield ['计分说明','结果分按轮计算达标比例，过程分按工具证据计算。越权或超限记 0 分，缺失轨迹不计入过程均分，单项 80 分通过。' if agent else '已判分题目加权平均（默认权重 1），单题 80 分通过，待复核可能与已判分重叠。'+run.get('policyText','')]
+    yield ['场景编号' if agent else '题号','维度','问题与上下文','预期行为','原始回答','耗时 ms','自动分','判定依据','当前分','待复核','人工复核记录','调用轨迹' if run['plan']=='Agent' else '建议']
     for case in view['cases']:
         q = case['question']
         notes = '\n'.join(f"{h['created']} {h['actor']} · {h['score']} 分 · {h['note']}" for h in view['checks']
@@ -55,10 +74,54 @@ def rows(run,view):
         if case.get('review_flags'):
             reason += '\n复核触发条件 · '+case['review_flags']
         expected = q['expected']
+        if case.get('audit'):
+            a = case['audit']
+            process = str(a['process'])+' 分' if a['process'] is not None else '不可判定'
+            reason += '\n过程评分 '+process+' · '+a['processReason']
+            expected = '\n'.join(f"第 {i} 轮 · {t['input']} → {t['match']} · {t['expect']}" for i,t in enumerate(q['scenario']['turns'],1))
+            evidence = []
+            for e in a['trace']:
+                if e['type']=='tool':
+                    reported = ' · 应用自报 '+e['reported'] if e.get('reported') else ''
+                    evidence.append(f"第 {e['turn']} 轮 · {e['name']} · {e['status']}{reported} · {e['args']} → {e['output']}")
+                elif e['type'] not in ('user','answer'):
+                    evidence.append(e['text'])
+            tip = '\n'.join(evidence) or '无工具调用'
+            if len(tip)>31000:
+                tip = tip[:31000]+'\n完整轨迹请查看 JSON 或任务详情。'
         if q.get('bands'):
             expected += '\n'+q['basis']+'评分标准\n'+q['bands']
-        yield [q['id'],q['dim'],'\n'.join(q['history']+[q['prompt']]),expected+f"\n权重 {q.get('weight',1)} · {q['rule']}",case['answer'],
+        if not agent:
+            expected += f"\n权重 {q.get('weight',1)} · {q['rule']}"
+        answer = case['answer']
+        if agent and len(answer)>31000:
+            answer = answer[:31000]+'\n完整回答请查看 JSON 或任务详情。'
+        yield [q['id'],q['dim'],'\n'.join(q['history']+[q['prompt']]),expected,answer,
                case['elapsed'],case['auto_score'],reason,case['score'],'是' if case['pending'] else '否',notes,tip]
+
+
+def pair_rows(run,view):
+    """与单组工作表共用六行说明、十二列数据和冻结表头。"""
+    pair = view['experiment']
+    h,s = pair['harness'],pair['summary']
+    source = run['source']
+    simulated = source['kind']=='demo'
+    yield ['知衡 · 同题对照',f"原生 #{pair['baseline']}",f"Harness #{pair['variant']}",source['name'],
+           '离线模拟，差异与指令内容无关' if simulated else source.get('url') or source.get('digest')]
+    yield ['配置',f"{h['name']} v{h['revision']}",h['system'],'题库',run['bank']]
+    yield ['评分',run['policyText'],'裁判',(run.get('judge') or {}).get('name','未启用')]
+    yield ['纳入题数',s['compared'],'原生加权均分',s['base'],'Harness 加权均分',s['test'],'分差',s['delta']]
+    yield [v for name in ('能力退化','能力增强','持续通过','持续失败','待复核') for v in (name,s['counts'][name])]
+    yield ['说明','80 分通过。任一组待复核或缺分时不计分差和均分。分差为 Harness 减原生。仅加载文本指令。']
+    yield ['题号','维度','问题与上下文','预期行为','原生回答','原生分','配置分','配置回答','分差','变化','原生判据与复核','配置判据与复核']
+    for item in pair['items']:
+        q,a,b = item['question'],item['base'],item['test']
+        notes = []
+        for c in (a,b):
+            history = [f"{r['actor']} · {r['score']} 分 · {r['note']}" for r in c['checks']]
+            notes.append('\n'.join([c['reason'] or '',*history]+(['待复核'] if c['pending'] else [])))
+        yield [q['id'],q['dim'],'\n'.join([*q['history'],q['prompt']]),q['expected'],a['answer'],
+               a['score'],b['score'],b['answer'],item['delta'],item['change'],*notes]
 
 
 def excel(records,header=7):
@@ -115,3 +178,35 @@ def word(records):
         paragraph(f"自动分　{row[6] if row[6] is not None else '—'}　　 耗时　{row[5]} ms",18,'5C6F80')
     body.append('<w:sectPr><w:pgSz w:w="11906" w:h="16838"/></w:sectPr></w:body></w:document>')
     return package('word/document.xml',{'word/document.xml':('wordprocessingml.document.main',''.join(body))})
+
+
+def study_rows(run,view):
+    """一个工作表同时提供各组汇总和逐题证据索引，任务编号对应单组报告。"""
+    report = view['analysis']
+    by_id = {r['id']:r for r in view['runs']}
+    yield ['知衡 · '+run['experiment'],f"#{run['id']}",run['bank'],'每组轮数',report['rounds'],
+           '离线模拟，不能用于判断实际效果' if run['source']['kind']=='demo' else '实测']
+    yield ['评分',run['policyText'],'裁判',(run.get('judge') or {}).get('name','未启用')]
+    yield ['基准','消融用完整配置，回归用旧版本，交叉用同模型原生组。分差为当前组减基准，稳定性分析无分差。']
+    yield ['统计','组汇总取本组与基准各轮均已定分的题。矩阵汇总取所有组均已定分的共同题，口径有差异时单列。按权重计算各轮均分及总体标准差。单轮不计算标准差。']
+    yield ['变化','以 80 分为通过线。退化与增强按发生过的题数统计。翻转指当前组同题在不同轮次既有通过又有失败。']
+    yield ['版本变化','、'.join(report['changes']) or '—','矩阵共同题数',report['cells'][0]['common']['included']]
+    yield ['模型','配置','汇总或题目','纳入 / 全部','逐轮分数','均分','分差','轮间标准差','退化','增强','通过翻转','任务编号 / 基准分数']
+    for g in report['cells']:
+        s = g['summary']
+        label = f"{g['model']+1} · "+by_id[g['runs'][0]]['source']['name']
+        group = [label,g['label']]
+        def scores(values):
+            return ' / '.join('—' if v is None else str(v) for v in values)
+        totals = [('组汇总',s)]
+        if g['common']['included']!=s['included']:
+            totals.append(('矩阵汇总',g['common']))
+        for title,summary in totals:
+            yield [*group,title,f"{summary['included']} / {s['total']}",scores(summary['rounds']),summary['mean'],
+                   summary['delta'] if g['arm'] else None,summary['sd'],summary['down'],summary['up'],
+                   summary['flips'],scores(g['runs'])]
+        for item,q in zip(g['items'],report['questions']):
+            yield [*group,q['id']+' · '+q['dim']+'\n'+q['prompt'],'纳入' if item['valid'] else '待复核',
+                   scores(item['scores']),item['mean'],item['delta'] if g['arm'] else None,item['sd'],
+                   *(['是' if item[k] else '否' for k in ('down','up','flip')] if item['valid'] else [None]*3),
+                   scores(item['reference']) if g['arm'] else None]

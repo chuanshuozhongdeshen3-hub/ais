@@ -4,7 +4,7 @@ const pages=['工作台','应用档案','安全评估','风险整改','上线审
 const tips=['跟踪应用版本、评估风险与上线进度','按应用与版本独立登记，提交后锁定资料','查看待评估任务及历次评分','按应用查看问题、截止日期与复核结果','审批通过后进入备案核对，退回时须填写整改期限','登记材料索引与办理结果，核对后记录上线','按各版本最近一次评估计算，未评分版本不计入分布','按写入顺序倒序显示全部岗位的操作']
 const paths=['M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z','M2 6h8l2 2h10v12H2zM3 6V4h7l2 2','M12 2 21 6v6q-1 6-9 10-8-4-9-10V6ZM8 12l3 3 5-6','M12 3 2 21h20ZM12 9v5m0 3v.2','M4 4h16v16H4zM8 12l3 3 6-7','M5 3h14v18H5zM9 8h6m-6 4h6m-6 4h3','M3 3v18h18M8 17v-6m5 6V5m5 12V8','M3 12a9 9 0 1 0 2-6L3 9M3 4v5h5m4-2v6l4 2']
 pages.push('自动评测')
-tips.push('接入对话模型，逐题核对行为表现与风险证据')
+tips.push('对照模型与 Harness 的能力变化，核对 Agent 的回答和执行轨迹')
 paths.push('M4 5h16v14H4zM2 12h5l3-5 4 10 3-5h5')
 let data,index,page=0,shown=[],toastTimer
 const dlg=$('dialog'),statusBox=$('#status'),search=$('#search')

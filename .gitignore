@@ -5,6 +5,7 @@ __pycache__/
 .venv/
 /src/build/
 /src/dist/
+/tests/browser/node_modules/
 
 # 本地评测数据、凭据和权重
 *.sqlite*
@@ -18,3 +19,7 @@ lab-models/
 
 # 本机迭代试用目录；正式交付统一收录到版本目录
 /交付/题库管理版/
+/交付/V3.3/ZhiHeng.exe
+/交付/V3.4/ZhiHeng.exe
+/交付/V4.0/ZhiHeng.exe
+/交付/V4.0/知衡V4.0_试用包.zip
