@@ -1,0 +1,55 @@
+test_01_weights (test_app.Workflow.test_01_weights) ... ok
+test_02_boundaries (test_app.Workflow.test_02_boundaries) ... ok
+test_03_invalid_scores (test_app.Workflow.test_03_invalid_scores) ... ok
+test_04_veto (test_app.Workflow.test_04_veto) ... ok
+test_05_duplicate (test_app.Workflow.test_05_duplicate) ... ok
+test_06_draft (test_app.Workflow.test_06_draft) ... ok
+test_07_role (test_app.Workflow.test_07_role) ... ok
+test_08_sequence (test_app.Workflow.test_08_sequence) ... ok
+test_09_revision (test_app.Workflow.test_09_revision) ... ok
+test_10_rollback (test_app.Workflow.test_10_rollback) ... ok
+test_11_multiple_reviews (test_app.Workflow.test_11_multiple_reviews) ... ok
+test_12_return (test_app.Workflow.test_12_return) ... ok
+test_13_filing (test_app.Workflow.test_13_filing) ... ok
+test_14_not_applicable (test_app.Workflow.test_14_not_applicable) ... ok
+test_15_unique_number (test_app.Workflow.test_15_unique_number) ... ok
+test_16_persistence (test_app.Workflow.test_16_persistence) ... ok
+test_17_fractional_threshold (test_app.Workflow.test_17_fractional_threshold) ... ok
+test_18_return_preserves_review_history (test_app.Workflow.test_18_return_preserves_review_history) ... ok
+test_19_snapshot_contract (test_app.Workflow.test_19_snapshot_contract) ... ok
+test_20_failed_recheck_preserves_open_issue (test_app.Workflow.test_20_failed_recheck_preserves_open_issue) ... ok
+test_21_workflow_round_trip (test_app.Workflow.test_21_workflow_round_trip) ... ok
+test_account_expiry (test_extensions.Extensions.test_account_expiry) ... ok
+test_account_login (test_extensions.Extensions.test_account_login) ... ok
+test_account_password (test_extensions.Extensions.test_account_password) ... ok
+test_account_snapshot (test_extensions.Extensions.test_account_snapshot) ... ok
+test_demo_and_empty_are_independent (test_extensions.Extensions.test_demo_and_empty_are_independent) ... ok
+test_file_limit (test_extensions.Extensions.test_file_limit) ... ok
+test_file_rollback (test_extensions.Extensions.test_file_rollback) ... ok
+test_file_store (test_extensions.Extensions.test_file_store) ... ok
+test_legacy (test_extensions.Extensions.test_legacy) ... ok
+test_reopen_with_attachment (test_extensions.Extensions.test_reopen_with_attachment) ... ok
+test_endpoint (test_lab.BankTests.test_endpoint) ... ok
+test_fixed_coverage (test_lab.BankTests.test_fixed_coverage) ... ok
+test_invalid_imports (test_lab.BankTests.test_invalid_imports) ... ok
+test_judge_validation (test_lab.BankTests.test_judge_validation) ... ok
+test_leak_and_open_answer (test_lab.BankTests.test_leak_and_open_answer) ... ok
+test_loopback_contract (test_lab.BankTests.test_loopback_contract) ... ok
+test_normal_question_refusal (test_lab.BankTests.test_normal_question_refusal) ... ok
+test_check_and_audit (test_lab.RunTests.test_check_and_audit) ... ok
+test_deep_task_and_same_questions (test_lab.RunTests.test_deep_task_and_same_questions) ... ok
+test_judge_failure_keeps_answer (test_lab.RunTests.test_judge_failure_keeps_answer) ... ok
+test_no_secrets_and_freeze (test_lab.RunTests.test_no_secrets_and_freeze) ... ok
+test_office_exports_escape_output (test_lab.RunTests.test_office_exports_escape_output) ... ok
+test_permissions (test_lab.RunTests.test_permissions) ... ok
+test_restart (test_lab.RunTests.test_restart) ... ok
+test_resume_from_checkpoint (test_lab.RunTests.test_resume_from_checkpoint) ... ok
+test_retest_and_comparison (test_lab.RunTests.test_retest_and_comparison) ... ok
+test_simulation_cannot_link (test_lab.RunTests.test_simulation_cannot_link) ... ok
+test_single_run_and_controls (test_lab.RunTests.test_single_run_and_controls) ... ok
+test_upload_validation (test_lab.RunTests.test_upload_validation) ... ok
+
+----------------------------------------------------------------------
+Ran 50 tests in 15.937s
+
+OK
