@@ -1,218 +1,189 @@
-"""知衡团队 Git 助手。所有写入操作均由用户显式选择。"""
+"""知衡三人协作助手。每人使用独立克隆，共同维护 main。"""
 import argparse
 import os
 import re
 import subprocess
 import sys
+import tempfile
 import webbrowser
+import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-OWNER = "chuanshuozhongdeshen3-hub"
-MEMBERS = (OWNER, "efghgdry", "member3")
-URL = f"https://github.com/{OWNER}/ais"
+REPO = "chuanshuozhongdeshen3-hub/ais"
+URL = "https://github.com/" + REPO
 
 
 def git(*args, capture=False):
-    proc = subprocess.run(["git", "-c", "core.quotepath=false", *args],
-                          stdout=subprocess.PIPE if capture else None, check=True)
+    p = subprocess.run(["git", "--no-pager", "-c", "core.quotepath=false", *args],
+                       stdout=subprocess.PIPE if capture else None, check=True)
     if capture:
-        return proc.stdout.decode("utf-8").rstrip("\r\n")
+        return p.stdout.decode("utf-8").rstrip("\r\n")
 
 
 def read(*args):
     return git(*args, capture=True)
 
 
-def branch():
-    return read("branch", "--show-current")
-
-
 def confirm(prompt):
     if input(prompt + " [y/N] ").strip().lower() != "y":
-        raise SystemExit("已取消，未执行下一步。")
+        raise SystemExit("已取消，已有本地文件和提交保留。")
 
 
-def check_origin():
-    allowed = {URL, f"git@github.com:{OWNER}/ais", f"ssh://git@github.com/{OWNER}/ais"}
+def check_repo():
+    allowed = {URL, f"git@github.com:{REPO}", f"ssh://git@github.com/{REPO}"}
     for opts in [(), ("--push",)]:
         urls = read("remote", "get-url", *opts, "--all", "origin").splitlines()
         if len(urls) != 1 or urls[0].removesuffix(".git") not in allowed:
-            raise ValueError("origin 与团队仓库不匹配，请先核对 git remote -v。")
+            raise ValueError("origin 与团队仓库不符，请核对 git remote -v。")
+    if read("branch", "--show-current") != "main":
+        raise ValueError("请在 ais 的 main 上运行。助手不会自动切换分支。")
 
 
 def idle():
     for state in ["MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "rebase-apply",
                   "rebase-merge", "sequencer", "BISECT_LOG"]:
         if Path(read("rev-parse", "--git-path", state)).exists():
-            raise ValueError("有未完成的 Git 操作。先运行 git status 按提示处理。")
+            raise ValueError("有未完成的 Git 操作。请按 git status 处理。")
 
 
 def clean():
     idle()
-    if read("status", "--porcelain"):
+    if read("status", "--porcelain", "-uall"):
         git("status", "-sb")
-        raise ValueError("有未提交文件，请先保存工作再同步或切换分支。")
+        raise ValueError("有未提交文件，已停止同步。用 03 保存拟提交的内容。")
 
 
-def member():
-    name = read("config", "--local", "--default", "", "--get", "ais.member")
-    if name not in MEMBERS:
-        raise ValueError("请先执行 01 初始化。")
-    return name
+def fetch():
+    git("fetch", "origin", "refs/heads/main:refs/remotes/origin/main")
 
 
-def personal():
-    name = "dev/" + member()
-    if branch() != name:
-        raise ValueError(f"仅能操作自己的 {name}。请从个人工作目录运行。")
-    return name
+def overview():
+    fetch()
+    git("status", "-sb")
+    print("团队新提交（最多 15 条）", flush=True)
+    git("log", "--oneline", "-15", "HEAD..origin/main")
+    print("本地待上传提交", flush=True)
+    git("log", "--oneline", "origin/main..HEAD")
 
 
 def initialize():
-    clean()
-    git("fetch", "origin")
-    for i, name in enumerate(MEMBERS, 1):
-        print(i, name)
-    choice = input("请选择自己对应的编号，第三位成员选 3：").strip()
-    if choice not in ("1", "2", "3"):
-        raise ValueError("编号无效。")
-    name = MEMBERS[int(choice) - 1]
-    previous = read("config", "--local", "--default", "", "--get", "ais.member")
-    if previous and previous != name:
-        raise ValueError(f"此仓库已绑定 {previous}。不同成员应分别克隆。")
-    target = "dev/" + name
-    if branch() not in ("main", "develop", target):
-        raise ValueError("请从新克隆的 main 或本人分支运行。")
-    read("rev-parse", "--verify", "refs/remotes/origin/" + target)
-    confirm(f"将这个本地仓库绑定到 {target} 并切换当前目录，确认吗？")
-    if read("branch", "--list", target):
-        git("switch", target)
-        git("merge", "--ff-only", "origin/" + target)
-    else:
-        git("switch", "--track", "origin/" + target)
-    git("config", "--local", "ais.member", name)
-    print("个人目录已就绪。下一步运行 02 同步。")
+    for key in ("user.name", "user.email"):
+        if not read("config", "--default", "", "--get", key):
+            raise ValueError(f"请按照协作说明配置 {key}。")
+    git("--version")
+    print(sys.version, flush=True)
+    subprocess.run(["node", "--version"], check=True)
+    overview()
+    print("检查完成。开始工作前运行 02。")
 
 
 def sync():
     clean()
-    current = branch()
-    if current not in ("main", "develop"):
-        personal()
-    git("fetch", "origin")
-    if current in ("main", "develop") and read("rev-list", f"origin/{current}..HEAD"):
-        raise ValueError("共享分支有本地提交，请先保存到独立分支并核对。")
-    git("merge", "--ff-only", "origin/" + current)
-    if current.startswith("dev/"):
-        print("正在合入公共测试分支。若出现冲突，请按协作说明处理。", flush=True)
-        git("merge", "--no-edit", "origin/develop")
+    fetch()
+    if read("rev-list", "HEAD..origin/main"):
+        git("log", "--oneline", "-15", "HEAD..origin/main")
+        if read("rev-list", "origin/main..HEAD"):
+            confirm("双方均有提交，尝试在本地合并？遇到冲突会停止")
+            git("merge", "--no-edit", "origin/main")
+        else:
+            git("merge", "--ff-only", "origin/main")
     git("status", "-sb")
-
-
-def changed():
-    # 使用 NUL 分隔，包含空格及中文的路径无需额外转义。
-    raw = read("status", "--porcelain=v1", "--no-renames", "-z", "-uall")
-    return [(s[:2], s[3:]) for s in raw.split("\0") if s]
 
 
 def check_files(paths):
     for path in paths:
-        f = Path(path)
-        lower = f.name.lower()
+        lower = Path(path).name.lower()
         if (path.startswith(("交付/", ".work/")) or
                 (lower.startswith(".env") and lower != ".env.example") or
                 re.search(r"\.(sqlite.*|db|pem|key|pfx|gguf|safetensors|exe|zip)$", lower)):
             raise ValueError(f"常规提交不接受此文件，请单独核查：{path}")
 
 
+def save():
+    raw = read("status", "--porcelain=v1", "--no-renames", "-z", "-uall")
+    if not raw:
+        return
+    if not read("diff", "--cached", "--name-only", "-z"):
+        rows = [s for s in raw.split("\0") if s]
+        for i, row in enumerate(rows, 1):
+            print(f"{i:3} {row}")
+        ids = input("输入文件编号（空格分隔，重命名选新旧两项，回车取消）：").split()
+        if not ids or not all(n.isdecimal() and 1 <= int(n) <= len(rows) for n in ids):
+            raise ValueError("未选择有效文件。")
+        paths = [rows[int(i)-1][3:] for i in ids]
+        check_files(paths)
+        git("--literal-pathspecs", "add", "--", *paths)
+    else:
+        print("已有暂存内容，本次只提交暂存区。", flush=True)
+    check_files(read("diff", "--cached", "--no-renames", "--name-only", "-z").split("\0")[:-1])
+    git("diff", "--cached", "--stat")
+    git("diff", "--cached", "--check")
+    msg = input("核对后输入提交说明（回车取消，保留暂存）：").strip()
+    if not msg:
+        raise ValueError("已取消提交。")
+    git("commit", "-m", msg)
+
+
+def test(cwd=ROOT):
+    subprocess.run([sys.executable, "-B", "-m", "unittest", "discover", "-s", "src", "-v"],
+                   cwd=cwd, check=True)
+    subprocess.run(["node", "--test", "src/test_ledger.cjs"], cwd=cwd, check=True)
+
+
+def verify_commit(sha):
+    # 只测试待推送提交，未选文件与本地数据库不会进入临时目录。
+    with tempfile.TemporaryDirectory() as temp:
+        archive = Path(temp) / "source.zip"
+        git("archive", "--format=zip", "-o", str(archive), sha, "src")
+        with zipfile.ZipFile(archive) as z:
+            z.extractall(temp)
+        test(temp)
+
+
 def submit():
     idle()
-    target = personal()
-    git("fetch", "origin")
-    if read("rev-list", "--count", f"HEAD..origin/{target}") != "0":
-        raise ValueError("远端个人分支有新提交。先单独保存本地改动，再执行 02。")
-    rows = changed()
-    if rows:
-        git("status", "--short")
-        if not read("diff", "--cached", "--name-only", "-z"):
-            for i, (state, path) in enumerate(rows, 1):
-                print(f"{i:3} {state} {path}")
-            ids = input("输入要提交的文件编号（空格分隔，回车取消）：").split()
-            if not ids or not all(n.isdecimal() and 1 <= int(n) <= len(rows) for n in ids):
-                raise ValueError("未选择有效文件。")
-            paths = [rows[int(i)-1][1] for i in ids]
-            check_files(paths)
-            git("--literal-pathspecs", "add", "--", *paths)
-        else:
-            print("已有暂存内容，本次只提交暂存区。")
-        check_files(read("diff", "--cached", "--no-renames", "--name-only", "-z").split("\0")[:-1])
-        git("diff", "--cached", "--stat")
-        git("diff", "--cached", "--check")
-        msg = input("确认暂存内容后输入提交说明（回车取消，保留暂存）：").strip()
-        if not msg:
-            raise ValueError("已取消提交。")
-        git("commit", "-m", msg)
-    if not read("rev-list", f"origin/{target}..HEAD"):
-        print("没有待推送的提交。")
+    save()
+    fetch()
+    if read("rev-list", "HEAD..origin/main"):
+        raise ValueError("同事有新提交，本地工作已保留。请在工作区干净后执行 02，再运行 03。")
+    sha = read("rev-parse", "HEAD")
+    if sha == read("rev-parse", "origin/main"):
+        print("没有待上传的提交。")
         return
-    git("log", "--oneline", f"origin/{target}..HEAD")
-    git("diff", "--stat", "origin/" + target, "HEAD")
-    confirm(f"确认所有待推送提交均可公开到 {target} 吗？")
-    git("push", "origin", "HEAD:refs/heads/" + target)
-    if read("rev-list", f"origin/develop..HEAD"):
-        page(f"/compare/develop...{target}?expand=1")
-
-
-def page(path):
-    print("请在浏览器中核对并完成操作：", URL + path)
-    if input("现在打开链接吗？[y/N] ").strip().lower() == "y":
-        webbrowser.open(URL + path)
-
-
-def overview():
-    git("fetch", "origin")
-    git("status", "-sb")
-    git("worktree", "list")
-    for target in ["dev/" + name for name in MEMBERS] + ["develop"]:
-        base = "main" if target == "develop" else "develop"
-        print(f"\n{target} 尚未合入 {base} 的提交（最近 10 条）", flush=True)
-        git("log", "--oneline", "-10", f"origin/{base}..origin/{target}")
-
-
-def test():
-    subprocess.run([sys.executable, "-B", "-m", "unittest", "discover", "-s", "src", "-v"], check=True)
-    subprocess.run(["node", "--test", "src/test_ledger.cjs"], check=True)
+    pending = "origin/main.." + sha
+    git("log", "--oneline", pending)
+    git("diff", "--stat", "origin/main", sha)
+    check_files(read("log", "--format=", "--name-only", "--no-renames", "-z", pending).split("\0"))
+    confirm("确认全部待上传提交均可公开？测试通过后将直接推送到 main")
+    verify_commit(sha)
+    if read("rev-parse", "HEAD") != sha:
+        raise ValueError("测试期间本地提交发生变化，请重新运行 03。")
+    git("push", "origin", sha + ":refs/heads/main")
 
 
 def release():
-    if member() != OWNER:
-        raise ValueError("请联系负责人操作发布。")
     clean()
-    git("fetch", "origin", "--tags")
-    if branch() == "develop":
-        if read("rev-parse", "HEAD") != read("rev-parse", "origin/develop"):
-            raise ValueError("请先同步 develop。")
-        if not read("diff", "--name-only", "origin/main", "origin/develop"):
-            raise ValueError("没有需要发布的文件变化。")
-        git("diff", "--stat", "origin/main", "origin/develop")
-        test()
-        page("/compare/main...develop?expand=1")
-    elif branch() == "main":
-        sha = read("rev-parse", "HEAD")
-        if sha != read("rev-parse", "origin/main"):
-            raise ValueError("请先同步 main。")
-        git("log", "-1", "--oneline")
-        tag = input("已合并并验收的版本号（如 v3.2.0）：").strip()
-        if not re.fullmatch(r"v\d+\.\d+\.\d+", tag) or read("tag", "--list", tag):
-            raise ValueError("版本号无效或已存在。")
-        test()
-        confirm(f"确认给正式提交 {sha[:10]} 创建并公开推送标签 {tag} 吗？")
-        git("tag", "-a", tag, sha, "-m", "知衡 " + tag)
-        git("push", "origin", "refs/tags/" + tag)
-        page("/releases/new?tag=" + tag)
-    else:
-        raise ValueError("先在 develop 目录发起发布申请，合并后在 main 目录打标签。")
+    fetch()
+    sha = read("rev-parse", "HEAD")
+    if sha != read("rev-parse", "origin/main"):
+        raise ValueError("本地与远端不一致，请先同步并核对。")
+    git("log", "-1", "--oneline")
+    tag = input("仅负责人操作。输入已验收版本号（如 v3.2.0）：").strip()
+    if not re.fullmatch(r"v\d+\.\d+\.\d+", tag) or read("tag", "--list", tag):
+        raise ValueError("版本号无效或已存在。")
+    if read("ls-remote", "--tags", "origin", "refs/tags/" + tag):
+        raise ValueError("远端已存在此版本。")
+    confirm(f"确认测试通过后给提交 {sha[:10]} 创建并公开推送标签 {tag} 吗？")
+    verify_commit(sha)
+    fetch()
+    if sha != read("rev-parse", "origin/main") or sha != read("rev-parse", "HEAD"):
+        raise ValueError("测试期间版本变化，请重新核对。")
+    git("tag", "-a", tag, sha, "-m", "知衡 " + tag)
+    git("push", "origin", "refs/tags/" + tag)
+    link = URL + "/releases/new?tag=" + tag
+    print("请在网页检查附件并完成发布", link)
+    webbrowser.open(link)
 
 
 def main():
@@ -223,8 +194,8 @@ def main():
     action = parser.parse_args().action
     os.chdir(ROOT)
     if action != "test":
-        check_origin()
-        print(f"目录 {ROOT}   当前分支 {branch()}", flush=True)
+        check_repo()
+        print(f"目录 {ROOT}   分支 main", flush=True)
     actions[action]()
 
 

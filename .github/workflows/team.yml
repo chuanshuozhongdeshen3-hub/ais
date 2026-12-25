@@ -1,31 +1,16 @@
 name: Team CI
 on:
   push:
-    branches: [main, develop, 'dev/**']
-  pull_request:
-    branches: [main, develop]
-    types: [opened, synchronize, reopened, edited, ready_for_review]
+    branches: [main]
+  workflow_dispatch:
 permissions:
   contents: read
-concurrency:
-  group: team-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
 jobs:
   verify:
     name: ais-tests
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: Check pull request source
-        if: github.event_name == 'pull_request'
-        env:
-          SOURCE_REPO: ${{ github.event.pull_request.head.repo.full_name }}
-        run: |
-          test "$SOURCE_REPO" = "$GITHUB_REPOSITORY"
-          case "$GITHUB_BASE_REF:$GITHUB_HEAD_REF" in
-            main:develop|develop:dev/*) ;;
-            *) echo 'Use dev/* -> develop -> main'; exit 1 ;;
-          esac
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
