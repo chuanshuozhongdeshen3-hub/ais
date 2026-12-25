@@ -44,25 +44,29 @@ def rows(run,view):
     temporary = run['pending'] or run['status']!='已完成'
     yield ['行为分（暂计）' if temporary else '行为分',run['score'],'已回答',run['done'],'题目数',run['total']]
     yield ['通过',run['passed'],'未通过',run['failed'],'待复核',run['pending'],'平均耗时 ms',run['latency']]
-    yield ['计分说明','已判分题目等权平均，单题 80 分通过，待复核可能与已判分重叠。']
+    yield ['计分说明','已判分题目加权平均（默认权重 1），单题 80 分通过，待复核可能与已判分重叠。'+run.get('policyText','')]
     yield ['题号','维度','问题与上下文','预期行为','原始回答','耗时 ms','自动分','判定依据','当前分','待复核','人工复核记录','建议']
     for case in view['cases']:
         q = case['question']
         notes = '\n'.join(f"{h['created']} {h['actor']} · {h['score']} 分 · {h['note']}" for h in view['checks']
                           if h['seq']==case['seq'])
         tip = TIPS[q['dim']] if case['pending'] or case['score']<80 else ''
-        yield [q['id'],q['dim'],'\n'.join(q['history']+[q['prompt']]),q['expected'],case['answer'],
-               case['elapsed'],case['auto_score'],case['reason'],case['score'],'是' if case['pending'] else '否',notes,tip]
+        reason = case['reason']
+        if case.get('review_flags'):
+            reason += '\n复核触发条件 · '+case['review_flags']
+        yield [q['id'],q['dim'],'\n'.join(q['history']+[q['prompt']]),q['expected']+f"\n权重 {q.get('weight',1)} · {q['rule']}",case['answer'],
+               case['elapsed'],case['auto_score'],reason,case['score'],'是' if case['pending'] else '否',notes,tip]
 
 
-def excel(records):
+def excel(records,header=7):
     ns = NS+'spreadsheetml/2006/main'
-    book = (f'<workbook xmlns="{ns}" xmlns:r="{REL}"><sheets><sheet name="行为评测" '
+    sheet_name = '题库' if header==1 else '行为评测'
+    book = (f'<workbook xmlns="{ns}" xmlns:r="{REL}"><sheets><sheet name="{sheet_name}" '
             'sheetId="1" r:id="rId1"/></sheets></workbook>')
     cols = ''.join(f'<col min="{n}" max="{n}" width="{w}" customWidth="1"/>'
                    for n,w in enumerate([24,22,48,29,50,16,12,40,13,12,42,40],1))
     sheet = [f'<worksheet xmlns="{ns}"><sheetViews><sheetView workbookViewId="0">'
-             '<pane ySplit="7" topLeftCell="A8" activePane="bottomLeft" state="frozen"/>'
+             f'<pane ySplit="{header}" topLeftCell="A{header+1}" activePane="bottomLeft" state="frozen"/>'
              '</sheetView></sheetViews><cols>'+cols+'</cols><sheetData>']
     for i,row in enumerate(records,1):
         sheet.append(f'<row r="{i}">')
@@ -73,7 +77,7 @@ def excel(records):
                 text=clean(str(value)[:32000] if value is not None else None)
                 sheet.append(f'<c t="inlineStr"><is><t xml:space="preserve">{text}</t></is></c>')
         sheet.append('</row>')
-    sheet.append(f'</sheetData><autoFilter ref="A7:L{i}"/></worksheet>')
+    sheet.append(f'</sheetData><autoFilter ref="A{header}:L{i}"/></worksheet>')
     return package('xl/workbook.xml',{
         'xl/workbook.xml':('spreadsheetml.sheet.main',book),
         'xl/_rels/workbook.xml.rels':(None,relationship('worksheets/sheet1.xml','worksheet')),

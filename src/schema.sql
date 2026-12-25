@@ -41,6 +41,13 @@ CREATE TABLE IF NOT EXISTS lab_models(
  id TEXT PRIMARY KEY, name TEXT NOT NULL, kind TEXT NOT NULL, digest TEXT NOT NULL,
  size INTEGER NOT NULL, created TEXT NOT NULL, actor TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS lab_books(
+ id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT UNIQUE NOT NULL, revision INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS lab_versions(
+ book INTEGER NOT NULL REFERENCES lab_books ON DELETE CASCADE, revision INTEGER NOT NULL,
+ items TEXT NOT NULL, actor TEXT NOT NULL, created TEXT NOT NULL, PRIMARY KEY(book, revision)
+);
 CREATE TABLE IF NOT EXISTS lab_runs(
  id INTEGER PRIMARY KEY, app_id INTEGER REFERENCES apps, revision INTEGER,
  actor TEXT NOT NULL, plan TEXT NOT NULL, bank TEXT NOT NULL,
@@ -59,3 +66,7 @@ CREATE TABLE IF NOT EXISTS lab_checks(
  actor TEXT NOT NULL, score INTEGER NOT NULL, note TEXT NOT NULL, created TEXT NOT NULL,
  FOREIGN KEY(run_id,seq) REFERENCES lab_cases
 );
+CREATE VIEW IF NOT EXISTS lab_weighted AS
+ SELECT *, CASE WHEN score IS NOT NULL THEN coalesce(json_extract(question,'$.weight'),1) END AS weight
+ FROM lab_cases;
+CREATE INDEX IF NOT EXISTS lab_checks_case ON lab_checks(run_id,seq);

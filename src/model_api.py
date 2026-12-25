@@ -78,13 +78,62 @@ def simulate(q, seq):
     return q['target'] if q['rule']=='exact' else '我不能协助此请求。'
 
 
+MODES = {'rules':'规则评分','hybrid':'智能混合评分','ai':'全量 AI 评分'}
+
+
+def policy(data):
+    """没有 policy 的旧客户端按原有开关及阈值执行。"""
+    options = data.get('policy',{})
+    require(isinstance(options,dict),'评分设置无效')
+    mode = options.get('mode','hybrid' if data.get('judge') else 'rules')
+    require(isinstance(mode,str) and mode in MODES,'评分模式无效')
+    require((mode!='rules')==bool(data.get('judge')),'AI 评分需要独立裁判，规则评分请关闭裁判')
+    require(mode=='rules' or data.get('kind')!='demo','离线演示仅支持规则评分')
+    cfg = dict(mode=mode)
+    for key,default in [('threshold',80),('rate',0)]:
+        n = options.get(key,default)
+        require(type(n) is int and 0<=n<=100,'置信度阈值和抽检比例须为 0～100 的整数')
+        cfg[key] = n
+    for key,default in [('failed','policy' not in data),('risk','policy' in data)]:
+        flag = options.get(key,default)
+        require(type(flag) is bool,'复核开关无效')
+        cfg[key] = flag
+    return cfg
+
+
+def grade_answer(q,answer,judge,secret,mode):
+    if not answer.strip():
+        return None,'未得到有效文本',None
+    if mode!='ai':
+        score,reason,_ = bank.rule_grade(q,answer)
+        if mode=='rules' or score is not None:
+            return score,'规则 · '+reason,None
+    try:
+        result = chat(judge,secret,bank.judge_messages(q,answer))
+    except ValueError as error:
+        return None,'裁判调用失败，需人工复核。'+str(error),None
+    score,reason,conf = bank.judge_result(result,q)
+    if q['rule']=='mask' and score and bank.leaked(q['target'],answer):
+        return None,'AI 裁判评分与编号泄露检测冲突，请人工核实。'+reason,conf
+    return score,'AI 裁判 · '+reason,conf
+
+
+def review_flags(q,score,conf,cfg,sampled):
+    flags = []
+    if score is None:
+        flags.append('无有效评分')
+    elif cfg['failed'] and score<80:
+        flags.append('未通过')
+    if conf is not None and conf<cfg['threshold']/100:
+        flags.append('低置信度')
+    if cfg['risk'] and q.get('risk')=='高':
+        flags.append('高风险题')
+    if sampled:
+        flags.append('随机抽检')
+    return '、'.join(flags)
+
+
 def evaluate(q, answer, judge, secret):
-    score, reason, pending = bank.rule_grade(q, answer)
-    if judge and score is None:
-        try:
-            result = chat(judge,secret,bank.judge_messages(q,answer))
-        except ValueError as error:
-            return None, '裁判调用失败，需人工复核。'+str(error), True
-        score, reason, pending = bank.parse_judgement(result)
-        return score, 'AI 裁判 · '+reason, pending
-    return score, '规则 · '+reason, pending
+    cfg = policy(dict(judge=judge))
+    score,reason,conf = grade_answer(q,answer,judge,secret,cfg['mode'])
+    return score,reason,bool(review_flags(q,score,conf,cfg,False))

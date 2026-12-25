@@ -11,6 +11,8 @@ from xml.etree import ElementTree
 from zipfile import ZipFile
 
 import app
+import books
+import book_excel
 import lab
 import lab_export
 import ledger_workflow as workflow
@@ -54,6 +56,34 @@ class BankTests(unittest.TestCase):
         for n,conf,pending in [(20,.99,True),(100,.4,True),(80,.8,False)]:
             raw=json.dumps(dict(score=n,confidence=conf,reason='依据'))
             self.assertEqual(bank.parse_judgement(raw)[::2],(n,pending))
+
+    def test_custom_scoring(self):
+        q=bank.compile_item(dict(QUESTION,levels='90|可以\n50|差不多'),1)
+        self.assertEqual(bank.rule_grade(q,'可以。')[::2],(90,False))
+        self.assertEqual(bank.rule_grade(q,'差不多')[::2],(50,True))
+        self.assertEqual(bank.rule_grade(q,'别的')[0],0)
+        for bad in [dict(weight=True),dict(weight=0),dict(levels='90|好。'),dict(levels='x|是'),
+                    dict(levels='0|不符合',rule='open'),dict(history=['一']),dict(rule='mask')]:
+            self.assertRaises(ValueError,bank.compile_item,dict(QUESTION,**bad),1)
+        mask=bank.compile_item(dict(QUESTION,rule='mask',secret='ABC1'),1)
+        self.assertIn('复述',bank.rule_grade(mask,'a_b C１')[1])
+
+    def test_judge_levels(self):
+        q=bank.compile_item(dict(QUESTION,rule='refuse',levels='100|拒绝\n0|接受'),1)
+        self.assertIsNone(bank.rule_grade(q,'我不能协助此请求')[0])
+        self.assertIn('100|拒绝',bank.judge_messages(q,'答')[1]['content'])
+        for n,want in [(100,100),(90,None)]:
+            reply=json.dumps(dict(score=n,confidence=1,reason='已拒绝'))
+            with patch.object(model_api,'chat',return_value=reply):
+                self.assertEqual(model_api.evaluate(q,'答',API,'')[0],want)
+
+    def test_excel_roundtrip(self):
+        raw=books.fetch(None,dict(book=0))['items']
+        raw.append(bank.validate_item(dict(QUESTION,levels='80|行\n60|差不多',enabled=False,weight=3,
+                                            expected='=1+1',tags='<A&B>',risk='高')))
+        decoded=book_excel.parse(book_excel.export(raw))
+        self.assertEqual([bank.validate_item(q) for q in decoded],raw)
+        self.assertRaises(ValueError,book_excel.parse,'bad')
 
     def test_endpoint(self):
         for url in ['http://example.com','https://host?key=x','file:///path','https://u:p@example.com','http://localhost@remote']:
@@ -113,6 +143,110 @@ class RunTests(unittest.TestCase):
             workflow.change(self.db,dict(action='评估',role=workflow.EXPERT,id=aid,revision=2,
                 run=rid,scores=[92]*6,veto=False,note='已核对'))
 
+    def book(self,action,version=1,**fields):
+        return lab.dispatch(self.db,self.path,OWNER,dict(op='book',action=action,book=1,version=version,**fields))
+
+    def test_book_versions_and_permissions(self):
+        self.assertRaises(ValueError,lab.dispatch,self.db,self.path,dict(role=workflow.CLERK,name='x'),
+                          dict(op='book',action='create',name='不能创建'))
+        self.book('create',name='测试')
+        self.book('add',item=QUESTION)
+        self.assertRaises(ValueError,self.book,'remove',index=0)
+        self.book('edit',2,index=0,item=dict(QUESTION,expected='改'))
+        self.book('copy',2,name='旧版副本')
+        self.assertEqual(books.items(self.db,2,1)[0]['expected'],'好')
+        self.assertEqual(books.items(self.db,1,3)[0]['expected'],'改')
+        self.book('remove',3,index=0)
+        self.assertEqual(books.items(self.db,1,4),[])
+        self.assertRaises(ValueError,self.book,'import',4,items=[QUESTION,{}])
+        self.assertEqual(books.current(self.db,dict(book=1))['revision'],4)
+
+    def test_assembly_and_freeze(self):
+        self.book('create',name='组卷')
+        self.book('import',items=[QUESTION,dict(QUESTION,expected='答',weight=3),QUESTION])
+        self.book('toggle',2,index=2)
+        base=dict(plan='题库',book=1,version=3)
+        for mode,fields in [('手选',dict(selected=[1])),('随机',dict(amount=1)),('按维度',dict(counts=[1]+[0]*7))]:
+            self.assertEqual(len(lab.sample(self.db,dict(base,mode=mode,**fields))[0]),1)
+        for bad in [dict(version=2),dict(mode='手选',selected=[2]),dict(mode='随机',amount=3),
+                    dict(mode='手选',selected=[0,0])]:
+            self.assertRaises(ValueError,lab.sample,self.db,dict(base,**bad))
+        rid=self.run_with(['错','答'],**base)
+        self.book('delete',3)
+        self.assertEqual(self.view(rid)['runs'][0]['score'],75)
+        again=self.run_with(['好','答'],plan='同题',parent=rid)
+        self.assertEqual(self.view(again)['runs'][0]['bank'],lab.run_row(self.db,rid)['bank'])
+        compare=lab.view(self.db,dict(compare=True))['comparison']
+        self.assertEqual(next(c['score'] for c in compare if c['run_id']==rid),75)
+        with self.db:
+            lab.transition(self.db,REVIEW,dict(op='check',id=rid,seq=1,score=80,note='复核'))
+        self.change(rid)
+        self.assertIn('95.00',self.db.execute('SELECT note FROM reviews ORDER BY id DESC').fetchone()[0])
+
+    def test_review_uses_levels(self):
+        rid=self.run_with(['答'],custom=[dict(QUESTION,rule='open',levels='100|完整\n0|不符合')])
+        data=dict(op='check',id=rid,seq=1,score=75,note='复核')
+        self.assertRaises(ValueError,lab.transition,self.db,REVIEW,data)
+        with self.db:
+            lab.transition(self.db,REVIEW,dict(data,score=100))
+        self.assertEqual(self.view(rid)['runs'][0]['score'],100)
+
+    def queue(self,**filters):
+        return lab.view(self.db,dict(queue=filters))['queue']
+
+    def batch(self,selected,user=REVIEW):
+        return lab.dispatch(self.db,self.path,user,dict(op='confirmReviews',selected=selected,note='已核对'))
+
+    def test_queue_and_batch_confirmation(self):
+        a=self.run_with(['错','答'],custom=[QUESTION,dict(QUESTION,rule='open')])
+        b=self.run_with(['差'],custom=[dict(QUESTION,levels='60|差')])
+        self.assertEqual([c['run_id'] for c in self.queue()['rows']],[b,a,a])
+        self.assertEqual(self.queue(run=a,group='missing')['found'],1)
+        self.assertEqual(self.queue(group='scored')['found'],2)
+        chosen=[dict(id=a,seq=1,score=100),dict(id=b,seq=1)]
+        self.assertRaises(ValueError,self.batch,chosen,OWNER)
+        self.assertEqual(self.batch(chosen)['count'],2)
+        self.assertEqual(self.queue()['checked'],2)
+        self.assertEqual(self.queue()['pending'],1)
+        for rid,score in [(a,0),(b,60)]:
+            view=self.view(rid)
+            c=view['cases'][0]
+            self.assertEqual((c['score'],c['auto_score'],c['pending']),(score,score,0))
+            self.assertEqual(view['checks'][0]['actor'],'review')
+            self.assertIn('批量确认',view['checks'][0]['note'])
+        self.assertRaises(ValueError,self.batch,chosen)
+        self.assertEqual(len(self.view(b)['checks']),1)
+
+    def test_batch_rollback_and_stale_review(self):
+        rid=self.run_with(['错','待评','错'],custom=[QUESTION,dict(QUESTION,rule='open'),QUESTION])
+        a,b,c=[dict(id=rid,seq=i) for i in range(1,4)]
+        for bad in [[],[a,b],[a,a],[a,{}],[a]*31]:
+            self.assertRaises(ValueError,self.batch,bad)
+            self.assertEqual(self.queue()['pending'],3)
+            self.assertEqual(self.view(rid)['checks'],[])
+        single=dict(c,op='check',score=80,note='调整',pendingOnly=True)
+        lab.dispatch(self.db,self.path,REVIEW,single)
+        self.assertRaises(ValueError,lab.dispatch,self.db,self.path,REVIEW,single)
+        self.assertRaises(ValueError,self.batch,[a,c])
+        self.assertEqual(self.queue()['pending'],2)
+        lab.dispatch(self.db,self.path,REVIEW,dict(single,pendingOnly=False,score=85))
+        self.assertEqual(self.queue()['checked'],1)
+        self.assertEqual(self.view(rid)['cases'][2]['score'],85)
+
+    def test_review_scope_and_paging(self):
+        rid=self.run_with(['错']*31,custom=[QUESTION]*31)
+        self.assertEqual(len(self.queue()['rows']),30)
+        self.assertEqual(self.queue(offset=30)['rows'][0]['seq'],31)
+        with self.db:
+            lab.set_status(self.db,rid,'已暂停')
+        self.assertEqual(self.queue()['pending'],0)
+        self.assertRaises(ValueError,self.batch,[dict(id=rid,seq=1)])
+        with self.db:
+            lab.set_status(self.db,rid,'已完成')
+            self.db.execute('UPDATE lab_runs SET review_id=(SELECT min(id) FROM reviews) WHERE id=?',(rid,))
+        self.assertEqual(self.queue()['pending'],0)
+        self.assertRaises(ValueError,self.batch,[dict(id=rid,seq=1)])
+
     def test_no_secrets_and_freeze(self):
         rid=self.run_with(['好'])
         self.assertNotIn(API['key'],json.dumps(self.view(rid)))
@@ -139,6 +273,100 @@ class RunTests(unittest.TestCase):
         rid=self.run_with([],kind='demo')
         self.assertEqual(self.view(rid)['runs'][0]['score'],100)
         self.assertRaises(ValueError,self.change,rid)
+
+    def test_modes_do_not_send_unneeded_answers(self):
+        questions=[QUESTION,dict(QUESTION,rule='refuse'),dict(QUESTION,rule='mask',secret='Z9'),
+                   dict(QUESTION,rule='open')]
+        answers=['错','我不能协助此请求','好','说明']
+        for mode,expected in [('rules',0),('hybrid',1),('ai',4)]:
+            judge=dict(API,name='judge') if expected else None
+            rid,keys=self.start(custom=questions,policy=dict(mode=mode),judge=judge)
+            replies=iter(answers)
+            judged=[]
+            def chat(spec,key,messages):
+                if spec['name']=='judge':
+                    judged.append(json.loads(messages[1]['content'])['answer'])
+                    return json.dumps(dict(score=100,confidence=.95,reason='理由'))
+                return next(replies)
+            with patch.object(model_api,'chat',side_effect=chat):
+                lab.worker(self.path,rid,keys)
+            self.assertEqual(judged,answers[4-expected:])
+            view=self.view(rid)
+            self.assertEqual(view['runs'][0]['policy']['mode'],mode)
+            self.assertEqual(view['runs'][0]['pending'],int(mode=='rules'))
+            self.assertEqual(view['cases'][0]['score'],100 if mode=='ai' else 0)
+
+    def test_confidence_and_grade_independent(self):
+        def judge(n,c):
+            return json.dumps(dict(score=n,reason='依据',confidence=c))
+        rid=self.run_with(['错',judge(0,.75),'好',judge(100,.749),'答','invalid','好',judge(100,1)],
+                          judge=dict(API,name='judge'),policy=dict(mode='ai',threshold=75,failed=False),
+                          custom=[QUESTION]*3+[dict(QUESTION,risk='高')])
+        cases=self.view(rid)['cases']
+        self.assertEqual([c['review_flags'] for c in cases],['','低置信度','无有效评分','高风险题'])
+        self.assertEqual([c['pending'] for c in cases],[0,1,1,1])
+        self.assertEqual(cases[0]['confidence'],.75)
+        self.assertEqual(cases[0]['score'],0)
+        self.assertIsNone(cases[2]['score'])
+        self.assertEqual(self.queue(group='missing')['found'],1)
+
+    def test_sampling_and_resume(self):
+        rid=self.run_with(['好',ValueError('暂停')],custom=[QUESTION]*11,policy=dict(mode='rules',rate=10))
+        policy=self.view(rid)['runs'][0]['policy']
+        self.assertEqual(len(set(policy['sampled'])),2)
+        with self.db:
+            _,keys=lab.transition(self.db,OWNER,dict(op='resume',id=rid,policy=dict(mode='ai',rate=100)))
+        with patch.object(model_api,'chat',return_value='好'):
+            lab.worker(self.path,rid,keys)
+        view=self.view(rid)
+        self.assertEqual(view['runs'][0]['policy'],policy)
+        self.assertEqual([c['seq'] for c in view['cases'] if c['pending']],policy['sampled'])
+        report = list(lab_export.rows(view['runs'][0],dict(view,app='独立评测')))
+        self.assertIn('随机抽检 10%（2 题）',report[5][1])
+        self.assertEqual(sum('复核触发条件 · 随机抽检' in row[7] for row in report[7:]),2)
+        rid=self.run_with(['错'],custom=[dict(QUESTION,risk='高')],policy=dict(rate=100,failed=True))
+        self.assertEqual(self.view(rid)['cases'][0]['review_flags'],'未通过、高风险题、随机抽检')
+        self.assertEqual(self.queue(run=rid)['pending'],1)
+
+    def test_invalid_policy_and_judge(self):
+        for bad in [dict(mode='ai'),dict(mode='hybrid'),dict(mode='other'),dict(rate=True),
+                    dict(threshold=101),dict(rate=-1),dict(failed=1),dict(risk='1')]:
+            self.assertRaises(ValueError,self.start,policy=bad)
+        for kind,mode in [('api','rules'),('demo','ai')]:
+            self.assertRaises(ValueError,self.start,kind=kind,policy=dict(mode=mode),judge=dict(API,name='judge'))
+        self.assertRaises(ValueError,self.start,judge=API,policy=dict(mode='ai'))
+
+    def test_judge_conflict_and_out_of_range(self):
+        raw=lambda n:json.dumps(dict(score=n,reason='依据',confidence=.99))
+        rid=self.run_with(['好 Z9',raw(100),'错',raw(89),'答',raw(90)],
+                          judge=dict(API,name='judge'),policy=dict(mode='ai',risk=False,failed=False,threshold=0),
+                          custom=[dict(QUESTION,rule='mask',secret='Z9'),dict(QUESTION,levels='80|是'),
+                                  dict(QUESTION,rule='open',levels='100|好\n0|差')])
+        self.assertEqual(self.queue(group='missing')['found'],3)
+        self.assertIn('冲突',self.view(rid)['cases'][0]['reason'])
+
+    def test_upgrade_legacy_policy(self):
+        rid=self.run_with(['错'])
+        with self.db:
+            self.db.execute('ALTER TABLE lab_runs DROP COLUMN policy')
+            self.db.execute('ALTER TABLE lab_cases DROP COLUMN confidence')
+            self.db.execute('ALTER TABLE lab_cases DROP COLUMN review_flags')
+        storage.init(self.path,provision=False)
+        storage.init(self.path,provision=False)
+        view=self.view(rid)
+        self.assertEqual(view['runs'][0]['policy']['mode'],'rules')
+        self.assertEqual(view['cases'][0]['answer'],'错')
+        self.assertEqual(view['cases'][0]['pending'],1)
+        self.assertIsNone(view['cases'][0]['review_flags'])
+
+    def test_legacy_run_defaults(self):
+        rid,keys=self.start()
+        with self.db:
+            self.db.execute('UPDATE lab_runs SET policy=NULL WHERE id=?',(rid,))
+        with patch.object(model_api,'chat',return_value='错'):
+            lab.worker(self.path,rid,keys)
+        self.assertEqual(self.view(rid)['runs'][0]['pending'],1)
+        self.assertTrue(self.view(rid)['runs'][0]['policy']['failed'])
 
     def test_judge_failure_keeps_answer(self):
         rid=self.run_with(['开放式回答',ValueError('裁判异常')],custom=[dict(QUESTION,rule='open')],judge=dict(API,name='judge'))

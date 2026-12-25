@@ -15,3 +15,6 @@ __pycache__/
 lab-models/
 *.safetensors
 *.gguf
+
+# 本机迭代试用目录；正式交付统一收录到版本目录
+/交付/题库管理版/

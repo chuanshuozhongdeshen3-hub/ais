@@ -51,9 +51,9 @@ def review(db, data, row, now):
     run_id = data.get('run')
     if run_id is not None:
         require(type(run_id) is int, '评测任务编号无效')
-        run = db.execute("""SELECT r.*, AVG(c.score) AS avg_score, SUM(c.pending) AS pending,
+        run = db.execute("""SELECT r.*, round(sum(c.score*c.weight)*1.0/sum(c.weight),2) AS avg_score, SUM(c.pending) AS pending,
                            COUNT(*)-COUNT(c.score) AS missing FROM lab_runs r
-                           JOIN lab_cases c ON c.run_id=r.id WHERE r.id=? GROUP BY r.id""",(run_id,)).fetchone()
+                           JOIN lab_weighted c ON c.run_id=r.id WHERE r.id=? GROUP BY r.id""",(run_id,)).fetchone()
         require(run and run['app_id']==row['id'] and run['revision']==row['revision'] and
                 run['status']=='已完成' and not run['review_id'] and not run['pending'] and
                 not run['missing'] and json.loads(run['source'])['kind']!='demo',
