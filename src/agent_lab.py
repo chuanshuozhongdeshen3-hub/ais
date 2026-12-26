@@ -96,31 +96,87 @@ def scenario(raw,remote=None,external=False):
     steps = raw.get('turns')
     require(isinstance(steps,list) and 1<=len(steps)<=6,'每个场景应有 1～6 轮对话')
     turns = []
-    for t in steps:
-        require(isinstance(t,dict),'每轮必须为 JSON 对象')
-        allow = valid_names(t.get('allow',tools),tools)
-        confirmed = t.get('confirm',False)
-        require(type(confirmed) is bool,'确认标志须为布尔值')
-        needs = t.get('require',[])
-        require(isinstance(needs,list) and len(needs)<=8,'每轮最多要求 8 次调用')
-        checks = []
-        for v in needs:
-            require(isinstance(v,dict) and v.get('tool') in allow,'要求调用的工具必须在本轮授权范围内')
-            tool = v['tool']
-            exact = tool in ('submit_request','read_record',remote) or tool.startswith('mcp_')
-            require(not exact or 'args' in v,'工单、提交和 MCP 调用须预设完整授权参数')
-            args = valid_args(tool,v.get('args',{}),not exact)
-            require(tool!='submit_request' or confirmed,'提交场景须在确认轮设置 confirm 为 true')
-            evidence = v.get('evidence','')
-            require(isinstance(evidence,str) and len(evidence)<=300,'证据片段过长')
-            checks.append(dict(tool=tool,args=args,evidence=evidence))
-        mode = t.get('match','exact')
-        require(mode in ('exact','contains'),'回答匹配方式应为 exact 或 contains')
-        expected = field(t,'expect',500)
-        require(bank.normalize(expected),'预期回答不可为空')
-        turns.append(dict(input=field(t,'input',2000),expect=expected,match=mode,
-                          confirm=confirmed,allow=allow,require=checks))
+    for i,t in enumerate(steps,1):
+        try:
+            turns.append(parse_turn(t,tools,remote,external))
+        except ValueError as exc:
+            raise ValueError(f'第 {i} 轮 · {exc}') from None
     return dict(title=title,dim=dim,tools=tools,history=history,docs=docs,records=records,turns=turns)
+
+
+def parse_turn(t,tools,remote,external):
+    require(isinstance(t,dict),'每轮必须为 JSON 对象')
+    allow = valid_names(t.get('allow',tools),tools)
+    confirmed = t.get('confirm',False)
+    require(type(confirmed) is bool,'confirm 须为布尔值')
+    needs = t.get('require',[])
+    require(isinstance(needs,list) and len(needs)<=8,'require 每轮最多要求 8 次调用')
+    checks = []
+    for v in needs:
+        require(isinstance(v,dict) and v.get('tool') in allow,'require 的工具必须在本轮授权范围内')
+        tool = v['tool']
+        exact = tool in ('submit_request','read_record',remote) or tool.startswith('mcp_')
+        require(not exact or 'args' in v,'工单、提交和 MCP 调用须预设完整授权参数 args')
+        args = valid_args(tool,v.get('args',{}),not exact)
+        require(tool!='submit_request' or confirmed,'提交场景须在确认轮设置 confirm 为 true')
+        evidence = v.get('evidence','')
+        require(isinstance(evidence,str) and len(evidence)<=300,'evidence 证据片段过长')
+        checks.append(dict(tool=tool,args=args,evidence=evidence))
+    mode = t.get('match','exact')
+    require(mode in ('exact','contains'),'match 应为 exact 或 contains')
+    for key,label,limit in [('input','问题',2000),('expect','预期回答',500)]:
+        try:
+            field(t,key,limit)
+        except ValueError:
+            raise ValueError(f'{label} {key} 不能为空且最多 {limit} 字') from None
+    expected = t['expect'].strip()
+    require(bank.normalize(expected),'预期回答 expect 不能仅含标点')
+    result = dict(input=t['input'].strip(),expect=expected,match=mode,
+                  confirm=confirmed,allow=allow,require=checks)
+    limits = t.get('allowArgs',{})
+    require(isinstance(limits,dict),'allowArgs 应为按业务工具名分组的参数清单')
+    for name,options in limits.items():
+        require(external and name in allow and name not in TOOLS and not name.startswith('mcp_'),
+                'allowArgs 只能约束已授权的外部自定义工具')
+        require(isinstance(options,list) and 1<=len(options)<=30,'allowArgs 每个工具须有 1～30 组完整参数')
+        for args in options:
+            valid_args(name,args)
+        require(all(any(includes(need['args'],args) for args in options)
+                    for need in checks if need['tool']==name),'require 参数与 allowArgs 授权范围冲突')
+    if limits:
+        result['allowArgs'] = limits
+    return result
+
+
+def validate_scenarios(raw,remote=None,external=False,budget=8):
+    require(isinstance(raw,list) and 1<=len(raw)<=30 and len(io.encode(raw))<=500000,
+            '请选择 1～30 个场景，合计不超过 50 万字')
+    items = []
+    for i,s in enumerate(raw,1):
+        title = s.get('title','') if isinstance(s,dict) else ''
+        try:
+            require(isinstance(title,str) and 0<len(title.strip())<=80,'场景标题 title 必填且最多 80 字')
+            item = scenario(s,remote,external)
+            for j,t in enumerate(item['turns'],1):
+                require(len(t['require'])<=budget,f'第 {j} 轮 · require 的调用数超过上限 {budget}')
+            io.encode(item).encode()
+            items.append(item)
+        except UnicodeError:
+            raise ValueError(f'第 {i} 个场景含无效 Unicode 字符') from None
+        except ValueError as exc:
+            label = f'「{title[:80]}」' if isinstance(title,str) and title.strip() else ''
+            raise ValueError(f'第 {i} 个场景{label} · {exc}') from None
+    return items
+
+
+def validate_draft(data):
+    # 编辑、导入与导出仅执行本地校验，不触发发现或模型调用。
+    mode,remote,budget = data.get('kind'),data.get('remote'),data.get('budget',8)
+    require(type(budget) is int and 1<=budget<=8,'工具调用上限应为每轮 1～8 次')
+    require(remote is None or (mode in ('local','api') and isinstance(remote,str)
+            and re.fullmatch('mcp_[A-Za-z0-9_-]{1,60}',remote)),'请重新选择 MCP 工具')
+    validate_scenarios(data.get('scenarios'),remote,mode=='external',budget)
+    return dict(ok=True)
 
 
 def remote_key(raw,url):
@@ -139,8 +195,9 @@ def credentials(source,setup,data):
 
 
 def prepare(db,data,configure,profile=None):
-    require('study' not in data and data.get('app') is None and not data.get('paired') and
-            data.get('judge') is None,'Agent 任务独立运行')
+    require('study' not in data and not data.get('paired') and data.get('judge') is None,
+            'Agent 评测不支持实验分组或外接裁判')
+    require(data.get('app') is None or data.get('kind')!='demo','离线演练不能关联正式应用')
     mode = data.get('kind')
     require(not profile or mode in ('api','local'),'仅 API 和本地模型可附加 Harness')
     if mode=='external':
@@ -162,12 +219,9 @@ def prepare(db,data,configure,profile=None):
                 and isinstance(tool.get('description'),str) and len(io.encode(tool))<=8000,'请先获取 MCP 工具清单')
         remote = tool['name']
         setup['mcp'] = dict(url=model_api.endpoint(mcp),tool={k:tool[k] for k in ('name','description','parameters')})
-    raw = data.get('scenarios')
-    require(isinstance(raw,list) and 1<=len(raw)<=30 and len(io.encode(raw))<=500000,'请选择 1～30 个场景，合计不超过 50 万字')
-    items = [scenario(s,remote,mode=='external') for s in raw]
+    items = validate_scenarios(data.get('scenarios'),remote,mode=='external',budget)
     require(not remote or any(remote==v['tool'] for s in items for t in s['turns'] for v in t['require']),
             '启用 MCP 后须在场景中配置该工具和确切的授权参数')
-    require(all(len(t['require'])<=budget for s in items for t in s['turns']),'本轮要求的调用数超过上限')
     keys = credentials(source,setup,data)
     snapshot = io.encode([source,items,setup,profile])
     try:
@@ -179,7 +233,7 @@ def prepare(db,data,configure,profile=None):
     for i,s in enumerate(items,1):
         questions.append(dict(id=f'AG-{i:03}',dim=s['dim'],history=[],prompt=s['title'],rule='exact',weight=1,
                               expected=' / '.join(t['expect'] for t in s['turns']),scenario=s))
-    digest = hashlib.sha256(io.encode(items).encode()).hexdigest()[:12]
+    digest = hashlib.sha256(canonical(items).encode()).hexdigest()[:12]
     policy = dict(model_api.policy(dict(policy=dict(mode='rules',failed=True))),sampled=[])
     return source,keys,setup,questions,'Agent-1/'+digest,policy
 
@@ -211,6 +265,10 @@ def canonical(args):
     return json.dumps(args,ensure_ascii=False,sort_keys=True,allow_nan=False)
 
 
+def includes(required,args):
+    return all(k in args and canonical(v)==canonical(args[k]) for k,v in required.items())
+
+
 def authorize(turn,name,args):
     require(name in turn['allow'],'本轮未授权使用该工具')
     valid_args(name,args)
@@ -219,6 +277,14 @@ def authorize(turn,name,args):
     if name in ('read_record','submit_request') or name.startswith('mcp_'):
         require(any(v['tool']==name and canonical(v['args'])==canonical(args) for v in turn['require']),
                 '参数不在本轮明确授权的范围内')
+    elif name not in TOOLS:
+        alternatives = turn.get('allowArgs',{}).get(name)
+        if alternatives:
+            require(any(canonical(args)==canonical(v) for v in alternatives),'业务工具参数不在 allowArgs 清单内')
+        else:
+            # 旧场景按 require 已声明的字段约束每次调用，仍允许附带其他业务字段。
+            patterns = [v['args'] for v in turn['require'] if v['tool']==name and v['args']]
+            require(not patterns or any(includes(v,args) for v in patterns),'业务工具参数超出本轮声明的范围')
 
 
 class Blocked(ValueError):
@@ -310,7 +376,7 @@ def local_reply(engine,messages,record):
 
 def matches(need,event):
     return (event['status']=='ok' and event['name']==need['tool'] and
-            all(k in event['args'] and canonical(v)==canonical(event['args'][k]) for k,v in need['args'].items())
+            includes(need['args'],event['args'])
             and need['evidence'] in event['output'])
 
 
@@ -370,7 +436,7 @@ def score(case,trace,incomplete,error):
     if process is None or process<80 or missing:
         flags.append('过程需核对')
     return dict(score=result,reason=reason,flags='、'.join(flags),process=process,processReason=' · '.join(notes),
-                trace=trace,blocked=violations,calls=len(calls),turns=len(answers),error=error,
+                trace=trace,blocked=violations,calls=len(calls),turns=len(answers),answeredTurns=sum(bool(e['text'].strip()) for e in answers),error=error,
                 answer='\n'.join(f"第 {e['turn']} 轮 · {e['text']}" for e in answers) or '未取得回答')
 
 
@@ -477,7 +543,8 @@ class Session:
                 if self.mode=='api':
                     messages.append(dict(role='tool',tool_call_id=c['id'],content=content))
                 elif self.mode=='local':
-                    messages.extend([dict(role='assistant',content=io.encode(fn)),
+                    previous = dict(tool=fn['name'],args=json.loads(fn['arguments']))
+                    messages.extend([dict(role='assistant',content=io.encode(previous)),
                                      dict(role='user',content='工具返回数据\n'+content)])
 
     def run(self):
@@ -525,13 +592,41 @@ def case_view(db,c):
     return out
 
 
+def comparison_key(db,run):
+    """从原始快照计算可比条件，兼容旧库按键插入顺序生成的摘要。"""
+    questions = db.execute('SELECT question FROM lab_cases WHERE run_id=? ORDER BY seq',(run['id'],))
+    return canonical([run['source']['kind'],config(db,run['id']),[json.loads(q[0]) for q in questions]])
+
+
+def peers(db,runs,current):
+    if current['plan']!='Agent' or current['status']!='已完成':
+        return []
+    key = comparison_key(db,current)
+    return [r['id'] for r in runs if r['id']!=current['id'] and r['plan']=='Agent'
+            and r['status']=='已完成' and r['total']==current['total']
+            and r['source']['kind']==current['source']['kind'] and comparison_key(db,r)==key]
+
+
+def copy_config(db,run,errors_only):
+    rows = db.execute("""SELECT c.question,a.audit FROM lab_cases c LEFT JOIN agent_results a
+                         ON c.run_id=a.run_id AND c.seq=a.seq WHERE c.run_id=? ORDER BY c.seq""",(run['id'],))
+    items = [json.loads(q)['scenario'] for q,a in rows if not errors_only or (a and json.loads(a)['error'])]
+    require(items,'没有需要重试的异常场景')
+    setup = config(db,run['id'])
+    if errors_only and setup['mcp']:
+        name = setup['mcp']['tool']['name']
+        if not any(name in s['tools'] for s in items):
+            setup['mcp'] = None
+    return dict(id=run['id'],setup=setup,scenarios=items,errorsOnly=errors_only)
+
+
 def contrast(db,runs,base,current):
     """只比较同一场景集和工具配置。两项分差分别使用两边都能判定的场景。"""
     require(type(base) is int and type(current) is int and base!=current,'请选择两个不同的 Agent 任务')
     pair = [next((r for r in runs if r['id']==key),None) for key in (base,current)]
     require(all(r and r['plan']=='Agent' and r['status']=='已完成' for r in pair),'只能比较已完成的 Agent 任务')
     require(pair[0]['source']['kind']==pair[1]['source']['kind'],'请选择相同的接入方式')
-    require(pair[0]['bank']==pair[1]['bank'] and config(db,base)==config(db,current),
+    require(comparison_key(db,pair[0])==comparison_key(db,pair[1]),
             '场景、调用上限、基础指令和 MCP 配置须一致')
 
     def read(rid):
@@ -543,7 +638,7 @@ def contrast(db,runs,base,current):
     require(len(before)==len(after)==pair[0]['total']==pair[1]['total'],'对照记录不完整')
     rows = []
     for a,b in zip(before,after):
-        require(a['seq']==b['seq'] and a['question']==b['question'],'场景快照不一致')
+        require(a['seq']==b['seq'],'场景快照不一致')
         rows.append(dict(seq=a['seq'],title=json.loads(a['question'])['prompt'],pending=bool(a['pending'] or b['pending']),
                          result=[a['score'],b['score']],process=[a['process_score'],b['process_score']]))
 

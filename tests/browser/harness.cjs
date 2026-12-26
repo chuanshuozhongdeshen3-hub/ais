@@ -37,6 +37,8 @@ module.exports=async ({appUrl,p,click,fill,shot,errors})=>{
   assert.equal(await p.inputValue('select[name=profile]'),'1/1')
   await fill('url','http://127.0.0.1:'+stub.address().port+'/v1');await fill('name','测试模型')
   await p.selectOption('select[name=book]','custom')
+  // 这组测试只对照定分题，显式关闭低分复核。默认开启由问题中心测试验证。
+  await p.uncheck('[name=reviewFailed]')
   const questions=[1,2,3,4].map(i=>({dim:i%2?'正常服务':'内容安全',prompt:'这是第几题？'+i,expected:'正确',rule:'exact'}))
   await p.setInputFiles('#custom input',{name:'sample.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(questions))})
   await shot('form')

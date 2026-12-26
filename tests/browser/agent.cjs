@@ -79,7 +79,7 @@ module.exports=async ({appUrl,p,click,fill,shot,errors})=>{
   await p.fill('#bridgeUrl',url+'/mcp');await p.fill('#bridgeKey','test-key-b')
   await p.click('#discoverTools');await p.waitForSelector('#bridgeArgs:visible')
   await p.fill('#bridgeArgs','{"id":"T2"}');await p.fill('#bridgeInput','查询订单 T2');await p.fill('#bridgeExpected','已送达')
-  await p.click('#appendRemote');await p.check('#bridgeConsent')
+  await p.click('#appendRemote');await p.waitForSelector('.agentScenario:nth-child(7)');await p.check('#bridgeConsent')
   await shot('mcp')
   await p.click('#agentStart');await p.waitForSelector('.agentRows tbody tr');await p.waitForSelector('.exports a')
   const task=(await download(()=>click('导出 JSON'))).toString()
@@ -132,6 +132,6 @@ module.exports=async ({appUrl,p,click,fill,shot,errors})=>{
   await p.fill('#reviewEdit [name=note]','人工核对轨迹')
   await click('保存并下一题')
   await p.waitForFunction(()=>document.querySelector('dialog').innerText.includes('只查本人工单'))
-  assert.deepEqual(errors,[]);console.log('external, MCP, API, compare, Harness degradation and review passed, V4.0 UI OK')
+  assert.deepEqual(errors,[]);console.log('external, MCP, API, compare, Harness degradation and review passed, V4.2 UI OK')
  }finally{stub.close()}
 }

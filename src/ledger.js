@@ -25,7 +25,9 @@ const Ledger = (() => {
       const issue = issues.get(app.id)?.[0]
       const filing = filings.get(app.id)
       const timeline = events.get(app.id) || []
-      const actions = Object.keys(data.rules).filter(k => data.rules[k][1].includes(app.status))
+      const late = ['待备案','办理中','待上线'].includes(app.status)
+      const actions = Object.keys(data.rules).filter(k => data.rules[k][1].includes(app.status) &&
+        (!late || (app.release?.blockers?.length ? k === '退回' : k !== '退回')))
       const mine = actions.filter(k => data.rules[k][0] === data.user.role)
       const overdue = Boolean(issue && !issue.closed && !issue.reply && issue.due < data.today)
       const approvedOrReturned = timeline.some(e => e.action === '批准' || e.action === '退回')

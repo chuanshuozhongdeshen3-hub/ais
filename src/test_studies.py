@@ -159,6 +159,22 @@ class StudyTests(unittest.TestCase):
         lab.recover(self.path)
         self.assertTrue(all(r['status']=='已终止' for r in self.call('view')['runs']))
 
+    def test_ablation_replay_uses_effective_system_and_respects_archive(self):
+        original = self.execute(self.start('自动消融'),['好']*5)
+        parent = 2
+        for plan in ('同题','复测'):
+            with self.db:
+                job = lab.transition(self.db,OWNER,dict(A,op='start',plan=plan,parent=parent,reuseEffective=True))
+            calls = self.execute(job,['好'])
+            self.assertEqual(calls[0].args[2],original[1].args[2])
+            parent = job[0]
+            report = self.call('view',id=parent)
+            self.assertEqual(report['snapshot']['removed'],'系统提示词')
+            self.assertEqual(report['runs'][0]['removed'],'系统提示词')
+        self.call('harness',action='archive',**self.v2)
+        self.assertRaises(ValueError,lab.transition,self.db,OWNER,dict(A,op='start',plan='复测',
+                                                                    parent=parent,reuseEffective=True))
+
     def test_invalid_groups_rejected_before_insert(self):
         other = self.call('harness',action='create',name='其他',prompt='其他')
         for bad in [dict(kind='版本回归',opts=dict(previous=other)),dict(kind='版本回归',opts=dict(previous=self.v2)),

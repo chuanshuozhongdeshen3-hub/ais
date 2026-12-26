@@ -1,4 +1,4 @@
-"""在独立临时库上运行三组浏览器测试。仅访问本机应用和模拟服务。"""
+"""在独立临时库上运行五组浏览器测试。仅访问本机应用和模拟服务。"""
 import subprocess
 import sys
 import tempfile
@@ -27,5 +27,5 @@ def run(suite):
 
 if __name__ == "__main__":
     app.Handler.log_message = lambda *args: None
-    for suite_name in ("harness", "studies", "agent"):
+    for suite_name in ("harness", "studies", "agent", "regression", "quality"):
         run(suite_name)

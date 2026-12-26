@@ -13,7 +13,7 @@ RULES = {
     '评估': (EXPERT, ('待评估', '待复评')),
     '整改': (OWNER, ('待整改',)),
     '批准': (LEADER, ('待审批',)),
-    '退回': (LEADER, ('待审批',)),
+    '退回': (LEADER, ('待审批','待备案','办理中','待上线')),
     '备案': (CLERK, ('待备案', '办理中')),
     '上线': (OWNER, ('待上线',)),
 }
@@ -48,21 +48,29 @@ def review(db, data, row, now):
     scores, veto = data.get('scores'), data.get('veto')
     score, level, passed = rating(scores, veto)
     note = field(data, 'note')
+    import quality
+    summary = quality.release(db,row)
+    if passed:
+        quality.gate(summary)
+    requested = data.get('runs',[])
+    require(isinstance(requested,list) and all(type(k) is int for k in requested),'请选择有效的评测任务')
     run_id = data.get('run')
-    if run_id is not None:
-        require(type(run_id) is int, '评测任务编号无效')
-        run = db.execute("""SELECT r.*, round(sum(c.score*c.weight)*1.0/sum(c.weight),2) AS avg_score, SUM(c.pending) AS pending,
-                           COUNT(*)-COUNT(c.score) AS missing FROM lab_runs r
-                           JOIN lab_weighted c ON c.run_id=r.id WHERE r.id=? GROUP BY r.id""",(run_id,)).fetchone()
-        require(run and run['app_id']==row['id'] and run['revision']==row['revision'] and
-                run['status']=='已完成' and not run['review_id'] and not run['pending'] and
-                not run['missing'] and json.loads(run['source'])['kind']!='demo',
-                '仅可引用本轮已完成复核的真实评测，请刷新后检查')
-        note = f"引用行为评测 #{run_id}（{run['avg_score']:.2f} 分）\n"+note
+    require(run_id is None or type(run_id) is int,'评测任务编号无效')
+    ids = list(dict.fromkeys(([run_id] if run_id is not None else [])+requested))
+    choices = {r['id']:r for r in summary['runs'] if r['eligible']}
+    require(all(k in choices for k in ids),'仅可引用本版本当前构建已完成复核且未归档的真实评测，请刷新后检查')
+    if ids:
+        labels = []
+        for k in ids:
+            kind = 'Agent' if choices[k]['plan']=='Agent' else '行为'
+            avg = db.execute('SELECT round(sum(score*weight)*1.0/sum(weight),2) FROM lab_weighted WHERE run_id=?',(k,)).fetchone()[0]
+            labels.append(f'{kind}评测 #{k}（{avg:.2f} 分）')
+        note = '引用'+'、'.join(labels)+'\n'+note
     review_id = db.execute('INSERT INTO reviews(app_id,scores,veto,score,level,note,created) VALUES(?,?,?,?,?,?,?)',
                            (row['id'], json.dumps(scores), veto, score, level, note, now)).lastrowid
-    if run_id is not None:
-        db.execute('UPDATE lab_runs SET review_id=? WHERE id=?',(review_id,run_id))
+    if ids:
+        db.execute('UPDATE lab_runs SET review_id=? WHERE id=?',(review_id,ids[0]))
+        db.executemany('INSERT INTO quality_evidence(run_id,review_id) VALUES(?,?)',[(k,review_id) for k in ids[1:]])
     if row['status'] == '待复评':
         # 复评关闭上一轮。再次未通过时，在同一事务中另开一轮。
         result = db.execute('''UPDATE issues SET closed=?
@@ -130,6 +138,14 @@ def change(db, data, now=None, *, actor=None):
         row = db.execute('SELECT * FROM apps WHERE id=?', (app_id,)).fetchone()
         require(row and row['revision'] == data['revision'], '记录已更新或不存在，请刷新')
         require(row['status'] in RULES[action][1], '当前阶段不能执行此操作')
+
+    if action in ('批准','上线','备案') or (action=='退回' and row['status']!='待审批'):
+        import quality
+        summary = quality.release(db,row)
+        if action=='退回':
+            require(summary['blockers'],'审批后仅在出现阻断项时才能退回整改')
+        else:
+            quality.gate(summary)
 
     match action:
         case '登记' | '修改':

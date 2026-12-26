@@ -275,4 +275,60 @@ dialog:has(.agentDetail){width:820px}
 dialog:has(#agentContrast){width:940px}
 #agentContrast td,#agentContrast th{padding:13px 12px}
 .agentEvent.invalid{background:#fff3df;border-left-color:#e9b154}
+.agentCoverage{display:flex;flex-wrap:wrap;gap:8px 24px;padding:14px 0 0;color:#41566b}
+.agentCoverage b{color:#12344a;margin-left:4px}
+#caseFields{border:1px solid var(--line);border-radius:10px;padding:0 16px 6px;background:#f6fafb}
+#caseFields textarea{min-height:64px}
+#caseFields .row{align-items:center;gap:12px}
+#caseFields .row label{display:flex;align-items:center;gap:12px}
+#caseFields select{width:auto;flex:1}
+#caseFields .grid{align-items:start}
+#caseFields .grid select{width:100%}
+#agentForm #importError:empty{display:none}
+#agentForm #draftNotice{margin:10px 0}
+#editScenario #error:not(:empty){padding:10px;background:#fff2ea;border-radius:8px}
+#reviewTable .tag{margin:2px}
+#lab .modelRow .tools{justify-content:flex-end}
 @media print{.agentCompare{display:none}}
+/* V4.2 关联证据、问题分派和版本建议 */
+.qPad{padding:20px 23px;margin:0 0 16px;min-width:0}
+.qPad .row,.qPad .tools,.qDecision .row,.qTest,.qActions,.qRuns{flex-wrap:wrap;gap:10px}
+.qPad h3,.qDecision h3{margin:0}
+.qPad select,.qPad input{max-width:100%}
+.qStats{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-top:16px}
+.qStats button{color:#45627a;text-align:left;background:#f2f6fa;border:1px solid transparent;padding:10px 16px;line-height:1.7}
+.qStats button b{display:block;font-size:24px;color:#163650}
+.qStats button:nth-child(2) b,.qLate{color:#b83b32}
+.qStats button.qOn,.qStats button:hover{border-color:#138578;background:#e5f6f1}
+.qDecision{background:#eaf6f3;border-left:4px solid #138578;padding:14px 16px;margin:16px 0;display:grid;gap:6px;overflow-wrap:anywhere}
+.qDecision strong{font-size:17px;color:#087267}
+.qDecision.qStop{background:#fff2ea;border-color:#cf6734}
+.qStop strong{color:#aa4224}
+.qScroll{overflow:auto;margin-top:15px}
+.qScroll table{min-width:690px}
+.qScroll .qTitle{white-space:normal;min-width:180px;max-width:350px;overflow-wrap:anywhere}
+.qTitle div{color:#506a80;font-size:13px;margin:4px 0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.qFind,.qTest,.qEvidence{border-top:1px solid var(--line);padding:11px 0;overflow-wrap:anywhere}
+.qFind summary,.qEvidence summary{cursor:pointer;font-weight:600}
+.qFind .tag{margin-right:7px}
+.qDiag{background:#f4f8fa;display:grid;grid-template-columns:1fr 1fr;gap:14px;border-radius:8px;margin:12px 0;padding:15px}
+.qTest,.qActions,.qRuns{display:flex;margin:12px 0}
+.qRuns button{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.qActions{position:sticky;bottom:0;background:white;padding:12px 0;z-index:1;border-top:1px solid var(--line)}
+dialog .qCheck{display:flex;align-items:center;gap:9px;margin:10px 0}
+dialog .qCheck input{width:auto;margin:0}
+#qError{color:#b13529}
+#issueDetail .note{overflow-wrap:anywhere}
+@media(max-width:760px){.qPad{padding:14px}.qStats{grid-template-columns:repeat(2,1fr);gap:7px}.qDiag{grid-template-columns:1fr}.qPad label{max-width:100%}.qStats button{padding:8px 10px}.qStats b{font-size:18px}}
+@media print{.qActions{display:none}.qDecision{border:1px solid #cdd;padding:10px;break-inside:avoid}}
+.qDecision.qCheckNeeded{background:#fff8e6;border-color:#c78622}
+.qDecision.qCheckNeeded strong{color:#82510c}
+@media(max-width:760px){
+ #qTable table,#qTable tbody,#qTable tr,#qTable td{display:block;min-width:0;max-width:none;white-space:normal;overflow-wrap:anywhere}
+ #qTable thead{display:none}
+ #qTable tr{padding:12px 0;border-top:1px solid var(--line)}
+ #qTable td{padding:5px 0;border:0}
+ #qTable td:last-child button{width:100%}
+ #qTable td .hint{display:inline;margin-left:8px}
+ #qTable .qTitle div{margin-left:0}
+}

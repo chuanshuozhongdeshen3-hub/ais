@@ -1,0 +1,16 @@
+# UTF-8
+VSVersionInfo(
+  ffi=FixedFileInfo(filevers=(4,2,0,0), prodvers=(4,2,0,0),
+      mask=0x3f, flags=0, OS=0x40004, fileType=1, subtype=0, date=(0,0)),
+  kids=[
+    StringFileInfo([StringTable('080404b0',[
+      StringStruct('FileDescription','知衡 · AI 安全评测与备案平台'),
+      StringStruct('FileVersion','4.2.0.0'),
+      StringStruct('InternalName','ZhiHeng'),
+      StringStruct('OriginalFilename','ZhiHeng.exe'),
+      StringStruct('ProductName','知衡'),
+      StringStruct('ProductVersion','4.2.0')
+    ])]),
+    VarFileInfo([VarStruct('Translation',[2052,1200])])
+  ]
+)

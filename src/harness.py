@@ -26,6 +26,9 @@ def version(db, ref, *, starting=False):
 
 
 def snapshot(db, rid):
+    replay = db.execute('SELECT effective FROM lab_replays WHERE run_id=?',(rid,)).fetchone()
+    if replay:
+        return json.loads(replay[0])
     row = db.execute('SELECT harness AS id,revision FROM lab_bindings WHERE run_id=?',(rid,)).fetchone()
     if row:
         return version(db,dict(row))

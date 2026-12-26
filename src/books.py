@@ -31,7 +31,7 @@ def fetch(db,data):
         raw = []
         for q in bank.BANK:
             item = dict(dim=q['dim'],prompt=q['prompt'],rule=q['rule'],history=q['history'],
-                        expected=q.get('public',q['target']),enabled=True,weight=1,risk='普通',tags='',levels='')
+                        expected=q.get('public',q['target']),enabled=True,weight=1,risk=q.get('risk','普通'),tags='',levels='')
             if q['rule']=='mask':
                 item['secret'] = q['target']
             bands = entries[q['id']]['value']

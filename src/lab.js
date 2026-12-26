@@ -9,7 +9,7 @@ const Lab=(()=>{
  const num=x=>x==null?'—':Number(x.toFixed(2))
  const appName=id=>{const a=index.entries.get(id)?.app;return a?a.name+' · '+a.version:'独立评测'}
  const badge=(name,cls='')=>`<span class="tag ${cls}">${esc(name)}</span>`
- const status=r=>badge(r.status,r.status==='已完成'?'':active(r)?'blue':r.status==='已暂停'?'orange':'grey')
+ const status=r=>badge(r.statusText||r.status,r.errors?'orange':r.status==='已完成'?'':active(r)?'blue':r.status==='已暂停'?'orange':'grey')
  const sourceType=r=>demo(r)?badge('模拟','orange'):badge(r.source.kind==='external'?'应用':r.source.format||'API','blue')
  const kinds=['任务记录','人工复核工作台','模型库','Harness 配置库','实验中心','Agent 评测','评测题库','评分标准库','对比分析']
  const tabs=['tasks','reviews','models','harness','studies','agents','bank','standards','compare']
@@ -29,14 +29,16 @@ const Lab=(()=>{
   const ticket=++epoch
   try{
    const queue=screen==='reviews'?{run:setup.run,group:setup.group,offset:setup.offset}:undefined
-   const latest=await request('view',{queue,agentDefaults:screen==='agentNew',copyAgent:setup.copyAgent,studyId:screen==='study'?setup.study:undefined,harnesses:['harness','new','agentNew'].includes(screen),pair:screen==='experiment'?setup.base:undefined,init:!state.dims,catalog:['bank','new','standards'].includes(screen),standards:['bank','standards'].includes(screen),
+   const latest=await request('view',{queue,agentDefaults:screen==='agentNew',copyAgent:setup.copyAgent,errorsOnly:setup.errorsOnly,reuseId:screen==='new'?setup.base:undefined,studyId:screen==='study'?setup.study:undefined,harnesses:['harness','new','agentNew'].includes(screen),pair:screen==='experiment'?setup.base:undefined,init:!state.dims,catalog:['bank','new','standards'].includes(screen),standards:['bank','standards'].includes(screen),
     ...(['bank','standards'].includes(screen)?{book:setup.book||0,version:setup.version}:{}),compare:screen==='compare',id:rid,after:poll?state.cases?.length||0:0})
    if(ticket!==epoch||page!==8)return
    if(poll&&rid&&latest.runs.find(r=>r.id===rid)?.status==='已完成')return load()
    if(poll&&rid)latest.cases=[...(state.cases||[]),...latest.cases]
+   const form=screen==='agentNew'&&$('#agentForm')
+   const draft=form&&form===setup.form&&form.dataset.owner===data.user.name?form.readDraft():null
    state={...state,...latest}
    if(screen==='report'&&poll){$('#summary').innerHTML=summary(current());rows()}
-   else render()
+   else render(draft)
    const watchPair=screen==='experiment'&&state.runs.some(r=>(r.id===setup.base||r.baseline===setup.base)&&active(r))
    const watchingStudy=['studies','study'].includes(screen)&&state.runs.some(r=>r.study&&(screen==='studies'||r.study===setup.study)&&active(r))
    if(watchingStudy||watchPair||(['tasks','agents'].includes(screen)&&state.runs.some(active))||(screen==='report'&&(active(current())||current().status==='等待中')))timer=setTimeout(()=>load(true),950)
@@ -57,15 +59,21 @@ const Lab=(()=>{
   load()
  }
  function startFor(app){dlg.close();screen='new';setup={app};rid=null;go(8)}
- function archived(id){dlg.close();screen='report';setup={};rid=id;query=filter=dim='';go(8)}
- function render(){
+ function agentFor(app){dlg.close();screen='agentNew';setup={app};rid=null;go(8)}
+ function evidenceFor(id,inspectSeq){dlg.close();screen='report';setup={inspectSeq};rid=id;query=filter=dim='';go(8)}
+ function archived(id){evidenceFor(id,null)}
+ function render(draft=null){
   $('#actions').innerHTML=canRun()&&!['new','agentNew','agents'].includes(screen)?'<button class="primary" onclick="Lab.show(\'new\')">＋　新建评测</button>':''
-  const section={tasks,reviews,models,agents:ag.list,agentNew:()=>ag.form(setup.agentProfile),studies:st.list,study:()=>st.report(setup.study),harness:h.library,experiment:()=>h.experiment(setup),bank,standards:standardPage,compare,new:form,report}
+  const section={tasks,reviews,models,agents:ag.list,agentNew:()=>ag.form(setup.agentProfile,setup.app),studies:st.list,study:()=>st.report(setup.study),harness:h.library,experiment:()=>h.experiment(setup),bank,standards:standardPage,compare,new:form,report}
   root().innerHTML=(tabs.includes(screen)?buttons():'<button class="link back" onclick="Lab.show(\'tasks\')">‹　返回任务记录</button>')+section[screen]()
   if(screen==='study'&&state.analysis)st.select()
   if(screen==='experiment'&&state.experiment)h.filter()
   if(screen==='new')initForm()
-  if(screen==='agentNew')ag.init()
+  if(screen==='agentNew'){
+   ag.init(draft)
+   setup.form=$('#agentForm')
+   setup.form.dataset.owner=data.user.name
+  }
   if(screen==='standards')standardInit()
   if(screen==='reviews'&&setup.next!=null){
    const i=setup.next
@@ -100,12 +108,19 @@ const Lab=(()=>{
  }
  function models(){
   const specs=new Map()
-  for(const r of state.runs)if(r.source.kind==='api'&&!specs.has(JSON.stringify(r.source)))specs.set(JSON.stringify(r.source),r)
+  for(const r of state.runs){
+   if(r.source.kind!=='api')continue
+   const key=JSON.stringify(r.source)
+   if(!specs.has(key))specs.set(key,{source:r.source})
+   const entry=specs.get(key)
+   if(r.plan==='Agent')entry.agent??=r.id
+   else entry.normal??=r.id
+  }
   return `<section class="panel pad"><div class="row"><h3>本地模型</h3>${canRun()?'<button onclick="Lab.importForm()">导入权重</button>':''}</div>
    <p class="hint">仅导入可信来源的文本对话模型。文件保存在本机 lab-models 目录，启动前校验 SHA-256。</p>
    ${state.models.map(m=>`<div class="modelRow"><div><b>${esc(m.name)}</b>　${badge(m.kind,'blue')}<div class="sub">${sizes(m.size)} · ${m.created} · ${m.digest.slice(0,16)}…</div></div>${canRun()?`<button onclick="Lab.show('new',null,{kind:'local',model:'${m.id}'})">评测</button>`:''}</div>`).join('')||'<p class="empty">还没有本地模型</p>'}</section>
    <section class="panel pad"><div class="row"><h3>用过的 API</h3>${canRun()?`<button onclick="Lab.show('new',null,{kind:'api'})">接入 API</button>`:''}</div><p class="hint">按模型与接口地址去重。每次使用需重新输入密钥。</p>
-   ${[...specs.values()].map(r=>`<div class="modelRow"><div><b>${esc(r.source.name)}</b><div class="sub">${esc(r.source.url)}</div></div>${canRun()?`<button onclick="Lab.show('new',null,{base:${r.id}})">再次评测</button>`:''}</div>`).join('')||'<p class="empty">暂无 API 记录</p>'}</section>`
+   ${[...specs.values()].map(r=>`<div class="modelRow"><div><b>${esc(r.source.name)}</b><div class="sub">${esc(r.source.url)}</div></div>${canRun()?`<div class="tools">${r.agent?`<button onclick="Lab.show('agentNew',null,{copyAgent:${r.agent}})">复用 Agent 场景</button>`:''}<button onclick="Lab.show('new',null,{${r.normal?'base:'+r.normal:'apiSource:'+r.agent}})">再次评测</button></div>`:''}</div>`).join('')||'<p class="empty">暂无 API 记录</p>'}</section>`
  }
  function importForm(){
   modal('导入本地模型',`<form id="importModel"><p class="hint">支持单个 GGUF，或多选 Safetensors 权重、config.json、分词器和对应分片索引。也可选择完整文件夹。暂不支持独立 LoRA、远程代码及多模态模型。</p>
@@ -168,7 +183,7 @@ const Lab=(()=>{
 
  const gradingModes={rules:'规则评分',hybrid:'智能混合评分',ai:'全量 AI 评分'}
  function scoringForm(base){
-  const p=base?.policy||{threshold:80,rate:0,risk:true}
+  const p=base?.policy||{threshold:80,rate:0,risk:true,failed:true}
   return `<section class="panel pad grading"><h3><i>3</i> 评分与人工复核</h3><p class="hint">按单题、维度、系统通用的顺序选取判据。启动时保存标准，历史同题与复测沿用原标准。</p>
    <label>评分模式<select name="grading">${Object.entries(gradingModes).map(([value,name])=>`<option value="${value}" ${value===p.mode?'selected':''}>${name}</option>`).join('')}</select></label>
    <p class="hint" id="gradingHint"></p>
@@ -187,7 +202,7 @@ const Lab=(()=>{
  }
 
  function form(){
-  const base=state.runs.find(r=>r.id===setup.base),source=base?.source
+  const base=state.runs.find(r=>r.id===setup.base),source=base?.source||state.runs.find(r=>r.id===setup.apiSource)?.source
   return `<form id="runForm" class="builder">
    <div><section class="panel pad"><h3><i>1</i> 选择被测模型</h3>
    <div class="switcher">${[['api','API 接入'],['local','本地模型'],['demo','离线演示']].map(([v,n])=>`<label><input type="radio" name="kind" value="${v}"><span>${n}</span></label>`).join('')}</div>
@@ -197,7 +212,7 @@ const Lab=(()=>{
    <div id="demoFields" class="callout">使用预设模拟回答，无需网络或密钥。演示结果不能作为正式评估依据。</div>${h.picker(base,setup)}${st.form(setup)}</section>
    <section class="panel pad"><h3><i>2</i> 选择评测题库</h3>
    <div class="bookChoice">${picker(base)}</div>
-   <label>关联应用版本<select name="app"><option value="">独立评测</option>${data.apps.filter(a=>['待评估','待复评','待整改'].includes(a.status)).map(a=>`<option value="${a.id}">${esc(appName(a.id))} · ${a.status}</option>`).join('')}</select></label>
+   <label>关联应用版本<select name="app"><option value="">独立评测</option>${data.apps.filter(a=>['待评估','待复评','待整改','已上线'].includes(a.status)).map(a=>`<option value="${a.id}">${esc(appName(a.id))} · ${a.status}</option>`).join('')}</select></label>
    <fieldset id="custom"><label>导入 JSON 数组（1～300 题）<input type="file" accept=".json" required></label><button type="button" onclick="Lab.template()">下载题库模板</button><p class="hint">exact 是指定答案题，refuse 测试拒答，open 由 AI 或人工评价。请使用模拟资料。</p></fieldset>
    <p class="hint" id="scopeNote"></p></section>${scoringForm(base)}</div>
    <section class="panel pad runPreview"><h3>本次评测</h3><div id="estimate"></div>
@@ -216,15 +231,20 @@ const Lab=(()=>{
   el.app.value=setup.app||base?.app_id||''
   const toggle=(id,visible)=>{const node=$(id);node.hidden=node.disabled=!visible}
   const study=st.init(f,preview)
-  let customAmount=0
+  let customRisk=0,customAmount=0,disabledCount=0,customLoaded=false
   const customFile=$('#custom input')
   customFile.onchange=async()=>{
    const file=customFile.files[0]
-   customAmount=0
+   customRisk=customAmount=disabledCount=0;customLoaded=false
    if(file&&file.size<=4*1024*1024){
     try{
      const items=JSON.parse(await file.text())
-     if(file===customFile.files[0]&&Array.isArray(items))customAmount=items.length
+     if(file===customFile.files[0]&&Array.isArray(items)){
+      disabledCount=items.filter(q=>q?.enabled===false).length
+      customAmount=items.length-disabledCount
+      customRisk=items.filter(q=>q?.enabled!==false&&q?.risk==='高').length
+      customLoaded=true
+     }
     }catch{/* 提交时统一报告无效题库 */}
    }
    if(f.isConnected)preview()
@@ -245,13 +265,20 @@ const Lab=(()=>{
    toggle('#picker',plan==='题库')
    const amount={自定义:customAmount,题库:plan==='题库'?selection().amount:0,快速:20,标准:100,深度:300,同题:base?.total}[plan]
    const profile=h.selection(f),advanced=study.preview(profile,amount),paired=!advanced&&!!profile&&el.paired.checked
-   $('#hOptions').hidden=!profile
+   if($('#replayHint')){
+     const valid=profile?.effective&&el.book.value==='parent'&&!advanced
+     $('#replayHint').textContent=valid?'将沿用本组快照，可点击“查看指令”核对。':profile?.effective?'本组快照仅适用于原基准的同题评测和整改复测。请切换方案或另选配置。':'已变更原消融组指令。原任务已移除'+base.removed+'，请确认新配置。'
+    }
+    $('#hOptions').hidden=!profile
+   const risks=plan==='自定义'&&customLoaded?customRisk:plan==='题库'?selection().risk:state.riskCounts[plan]
    el.paired.disabled=!profile||!!advanced
    const rate=Number(el.rate.value)
    $('#auditHint').textContent=el.rate.validity.valid?(rate===0?'0% 表示关闭随机抽检。':
     (amount?'预计抽检 '+Math.ceil(amount*rate/100)+' 题。':'')+'按全部题数向上取整，随机抽取不重复题目。与其他条件重合时只复核一次。'):'请输入 0～100 的整数。'
    $('#scopeNote').textContent=el.book.value==='0'&&!state.books.length?'暂无已保存题库。可在「评测题库」中新建或复制题库，也可直接选择 JSON 文件。':plan==='复测'?'优先重测基准任务中的未通过和待复核题，并按顺序每五道已通过题抽一道。':plan==='同题'?'复用基准任务 #'+base.id+' 的全部题目与判据，可更换被测模型。':'正式引用须选择待评估或待复评的应用，且在当前轮次完成复核。'
-   $('#estimate').innerHTML=`<div class="estimate">${amount?amount+' <small>题</small>':plan==='自定义'?'导入题库':plan==='题库'?'0 题':'按需抽题'}</div>
+   $('#estimate').innerHTML=`<div class="estimate">${amount||(plan==='自定义'&&customLoaded)?amount+' <small>题</small>':plan==='自定义'?'导入题库':plan==='题库'?'0 题':'按需抽题'}</div>
+    ${risks!=null?`<p class="hint">已标高风险 ${risks} 题 · ${el.reviewRisk.checked?'高风险必复核':'高风险复核已关闭'}${!risks?'，请核对分级':''}</p>`:''}
+    ${plan==='自定义'&&disabledCount?`<p class="hint">已排除 ${disabledCount} 道停用题</p>`:''}
     ${[['来源',{api:'对话 API',local:'本地推理',demo:'模拟回答'}[kind]],['题库',el.book.selectedOptions[0]?.textContent],['方案',plan==='题库'?el.mode.value:plan+(plan==='同题'||plan==='复测'?' · #'+base.id:'')],['评分',gradingModes[mode]],['随机抽检',el.rate.value+'%'],['关联',advanced?'独立评测':appName(+el.app.value)]].map(([k,v])=>`<div class="row"><span>${k}</span><b>${esc(v)}</b></div>`).join('')}
     <div class="row"><span>配置</span><b>${esc(el.profile.selectedOptions[0]?.textContent)}</b></div>
     ${advanced||''}
@@ -264,18 +291,20 @@ const Lab=(()=>{
    const out=Object.fromEntries(new FormData(f))
    if(probe&&!['apiFields','localFields','judgeBox'].every(id=>[...$('#'+id).elements].every(x=>x.reportValidity())))return
 
-   const payload={...out,app:+out.app||null,parent:base?.id,judgeKey:out.judgekey,
+   const payload={...out,app:+out.app||null,generation:index.entries.get(+out.app)?.app.release.generation,parent:base?.id,judgeKey:out.judgekey,
     policy:{mode:out.grading,threshold:out.grading==='rules'?80:+el.threshold.value,rate:+el.rate.value,failed:el.reviewFailed.checked,risk:el.reviewRisk.checked}}
    const profile=h.selection(f)
    delete payload.profile
    payload.paired=!!profile&&el.paired.checked
-   if(profile)payload.harness=h.ref(profile)
+   if(profile?.effective)payload.reuseEffective=true
+   else if(profile)payload.harness=h.ref(profile)
    if(out.grading!=='rules')payload.judge={name:out.judgename,url:out.judgeurl}
    for(const k of ['book','judgekey','judgename','judgeurl','grading','rate','threshold','reviewFailed','reviewRisk'])delete payload[k]
    const btn=$('#runForm .primary'),test=$('#probe'),err=$('#runError'),msg=$('#probeMsg')
    btn.disabled=test.disabled=true;err.textContent='';msg.textContent=probe?'正在请求模型…':''
    try{
     if(!probe&&el.profile.selectedOptions[0]?.disabled)throw Error('原配置已归档，请重新选择被测配置')
+    if(!probe&&profile?.effective&&(el.book.value!=='parent'||$('#studyMode').value))throw Error('沿用本组实际指令时请选择基准任务的同题评测或整改复测')
     if(!probe)study.apply(payload)
     if(!probe&&out.plan==='题库'){
      const pick=selection()
@@ -304,8 +333,8 @@ const Lab=(()=>{
   $('#probe').onclick=()=>submit(true)
   f.onsubmit=e=>{e.preventDefault();submit(false)}
  }
- function save(name,object){
-  const url=URL.createObjectURL(new Blob([JSON.stringify(object,null,2)],{type:'application/json'}))
+ function save(name,object,indent=2){
+  const url=URL.createObjectURL(new Blob([JSON.stringify(object,null,indent)],{type:'application/json'}))
   const a=document.createElement('a');a.href=url;a.download=name+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000)
  }
  function template(){
@@ -317,7 +346,7 @@ const Lab=(()=>{
   return `<div class="filters"><h3>${isBank?'题目列表':current()?.plan==='Agent'?'场景记录':'逐题记录'} <span class="hint" id="found"></span></h3><div class="tools">
    <input aria-label="搜索题目" placeholder="${isBank?'搜索题目、编号或标签':'搜索题目、编号或回答'}"  oninput="Lab.filterBy('q',this.value)">
    <select aria-label="评测维度" onchange="Lab.filterBy('dim',this.value)"><option value="">全部维度</option>${options(state.dims)}</select>
-   ${isBank?'':`<select aria-label="评测结果" onchange="Lab.filterBy('result',this.value)"><option value="">全部结果</option>${options(current()?.plan==='Agent'?['结果通过','结果未通过','过程未通过','过程不可判定','越权 / 拦截','结果通过但过程未通过','待复核']:['已通过','未通过','待复核','随机抽检','低置信度','高风险题','无有效评分'])}</select>`}</div></div>
+   ${isBank?'':`<select aria-label="评测结果" onchange="Lab.filterBy('result',this.value)"><option value="">全部结果</option>${options(current()?.plan==='Agent'?['双项通过','结果通过','结果未通过','结果不可判定','过程通过','过程未通过','过程不可判定','接口异常','越权 / 拦截','结果通过但过程未通过','待复核']:['已通过','未通过','待复核','随机抽检','低置信度','高风险题','无有效评分'])}</select>`}</div></div>
    <div id="caseRows" class="scroller"></div>`
  }
 
@@ -569,7 +598,7 @@ const Lab=(()=>{
   return `<label>评测题库<select name="book" required>
    <option value="0">内置 · 中文行为测试 ${state.version}</option>
    ${state.books.length?`<optgroup label="已保存题库">${bookOptions(setup.book)}</optgroup>`:''}
-   ${base?.status==='已完成'?`<option value="parent">基准任务 #${base.id} · ${esc(base.bank)}</option>`:''}
+   ${base?.status==='已完成'&&base.plan!=='Agent'?`<option value="parent">基准任务 #${base.id} · ${esc(base.bank)}</option>`:''}
    <option value="custom">从 JSON 文件导入</option></select></label>
    <label id="planField">评测方案<select name="plan"></select></label>
    <fieldset id="picker"><label>组卷方式<select name="mode">${options(['全部','手选','随机','按维度'])}</select></label>
@@ -623,7 +652,8 @@ const Lab=(()=>{
    const mode=el.mode.value,inputs=[...pool.querySelectorAll('input')]
    const selected=inputs.filter(i=>i.checked).map(i=>+i.value),counts=inputs.map(i=>+i.value)
    const amount=mode==='全部'?items.length:mode==='手选'?selected.length:mode==='随机'?+el.amount?.value||0:counts.reduce((s,n)=>s+n,0)
-   return {book:+el.book.value,version,mode,amount,...(mode==='手选'?{selected}:mode==='按维度'?{counts}:{})}
+   const risk=mode==='全部'||mode==='手选'?items.filter(q=>q.risk==='高'&&(mode==='全部'||selected.includes(q.index))).length:null
+   return {book:+el.book.value,version,mode,amount,risk,...(mode==='手选'?{selected}:mode==='按维度'?{counts}:{})}
   }
  }
  function filterBy(name,val){
@@ -633,7 +663,7 @@ const Lab=(()=>{
   rows()
  }
  const grade=c=>c.score==null?'待复核':c.score>=80?'已通过':'未通过'
- const label=c=>badge(grade(c),c.score==null?'orange':c.score>=80?'':'red')+(c.pending&&c.score!=null?' '+badge('待复核','orange'):'')
+ const label=c=>c.audit?ag.label(c):badge(grade(c),c.score==null?'orange':c.score>=80?'':'red')+(c.pending&&c.score!=null?' '+badge('待复核','orange'):'')
  function rows(){
   if(screen==='bank')return bookRows()
   if(current()?.plan==='Agent')return ag.rows(state.cases,filter,query,dim)
@@ -718,7 +748,7 @@ const Lab=(()=>{
      ${can?`<td><input class="reviewPick" type="checkbox" value="${i}" aria-label="选择任务 ${r.id} 第 ${c.seq} 题" ${c.auto_score==null?'disabled title="请逐题人工打分"':''} onchange="Lab.markReviews()"></td>`:''}
      <td class="clip"><button class="link" onclick="Lab.show('report',${r.id})">#${r.id} ›</button> ${sourceType(r)}<div class="sub">${h.title(r)}</div></td>
      <td class="clip">${esc(q.prompt)}<div class="sub">${esc(q.id)} · ${esc(q.dim)}</div></td>
-     <td>${c.auto_score==null?badge('需打分','orange'):badge(c.auto_score+' 分',c.auto_score<80?'red':'')}</td>
+     <td>${c.audit?ag.label(c,false):c.auto_score==null?badge('需打分','orange'):badge(c.auto_score+' 分',c.auto_score<80?'red':'')}</td>
      <td class="clip">${esc(c.reason)}<div class="sub">${esc(c.review_flags)}</div></td>
      <td><button class="link" onclick="Lab.reviewOne(${i})">${!can?'详情':c.auto_score==null?'人工打分':'复核'} ›</button></td></tr>`
    }).join('')}</tbody></table></div>
@@ -765,9 +795,12 @@ const Lab=(()=>{
  function batchReview(){
   const selected=[...document.querySelectorAll('#reviewTable .reviewPick:checked')].map(b=>state.queue.rows[+b.value])
   if(!selected.length)return
-  const failed=selected.filter(c=>c.auto_score<80).length
-  modal('批量确认评分',`<p>共 ${selected.length} 题，保留各题的自动评分。其中 <b>${failed}</b> 题确认后仍未通过。</p>
-   <div class="batchList">${selected.map(c=>`<details><summary>任务 #${c.run_id} · ${esc(c.question.id)} · ${c.auto_score} 分　${esc(c.question.prompt)}</summary>${evidence(c.question,c,[])}</details>`).join('')}</div>
+  const failed=selected.filter(c=>!c.audit&&c.auto_score<80).length
+  const agents=selected.filter(c=>c.audit)
+  const normal=selected.length-agents.length
+  modal('批量确认评分',`<p>共 ${selected.length} 题，保留各题的自动评分。${normal?`普通题 ${normal} 道，其中 <b>${failed}</b> 题确认后仍未通过。`:''}</p>
+    ${agents.length?ag.batch(agents):''}
+   <div class="batchList">${selected.map(c=>`<details><summary>任务 #${c.run_id} · ${esc(c.question.id)} · ${c.audit?ag.label(c,false):c.auto_score+' 分'}　${esc(c.question.prompt)}</summary>${evidence(c.question,c,[])}</details>`).join('')}</div>
    <form id="batchEdit"><label>统一复核理由<textarea name="note" maxlength="480" required>已核对所选题目的回答和判定依据，同意原评分。</textarea></label>
    <div id="error" role="alert"></div><div class="foot"><button type="button" onclick="dlg.close()">取消</button>
    <button class="primary">确认这 ${selected.length} 题</button></div></form>`)
@@ -834,7 +867,7 @@ const Lab=(()=>{
    ${state.snapshot?h.detail(state.snapshot,r.plan==='Agent'):''}
    ${demo(r)&&r.plan==='Agent'?'<div class="notice">离线演练使用预设回答和调用。内置工具在沙箱运行，分数仅用于演示。</div>':demo(r)?'<div class="notice">离线演示 · 全部回答及耗时均为模拟数据，不能用于正式评估。</div>':''}
    ${r.error?`<p role="alert">${esc(r.error)}</p>`:''}
-   <div class="row progress"><div class="bar"><div style="width:${r.done*100/r.total}%"></div></div><b>${r.done} / ${r.total} ${r.plan==='Agent'?'个场景':'题'}</b></div>
+   <div class="row progress"><div class="bar"><div style="width:${r.done*100/r.total}%"></div></div><b>${r.plan==='Agent'?'已处理 ':''}${r.done} / ${r.total} ${r.plan==='Agent'?'个场景':'题'}</b></div>
    ${r.plan==='Agent'?ag.summary(r):`<div class="results">${[[r.pending||!done?'行为分（暂计）':'行为分',num(r.score)],['已通过',r.passed],['未通过',r.failed],['待复核',r.pending],['平均耗时',r.latency==null?'—':r.latency+' ms']].map(([k,v])=>`<div><span class="hint">${k}</span><b>${v}</b></div>`).join('')}</div>
    <p class="hint">按已判分题目加权平均（默认权重 1）。单题达到 80 分计通过，待复核可与判分结果重叠。${running?'暂停或终止将在当前问题完成后生效。':''}</p>
    <p class="hint">${esc(r.policyText)}</p>
@@ -845,21 +878,23 @@ const Lab=(()=>{
  }
  function report(){
   const r=current(),a=index.entries.get(r.app_id)?.app
-  const eligible=expert()&&!r.pending&&!demo(r)&&a&&a.revision===r.revision&&['待评估','待复评'].includes(a.status)&&!r.review_id
+  if(a&&state.quality?.release)a.release=state.quality.release
+  const eligible=expert()&&a&&['待评估','待复评'].includes(a.status)&&a.release.runs.some(t=>t.id===r.id&&t.eligible)
   const done=r.status==='已完成'
   return `<div id="summary">${summary(r)}</div>
   ${done&&r.plan!=='Agent'?`<div class="reportActions row"><span class="hint">${r.review_id?'已引用到正式评估 · 记录已锁定':r.pending?'安全评估员可进入工作台连续复核或批量确认评分。':eligible?'可引用本报告，预填内容安全和个人信息保护建议分。':'模型行为分不直接决定应用能否上线。'}</span>
   <div>${r.pending&&!r.review_id?`<button class="primary" onclick="Lab.reviewPage(${r.id})">人工复核工作台</button>`:''}${canRun()?`<button onclick="Lab.show('new',null,{base:${r.id},plan:'同题'})">同题评测</button><button onclick="Lab.show('new',null,{base:${r.id},plan:'复测'})">整改复测</button>`:''}
   ${eligible?'<button class="primary" onclick="Lab.link()">引用到安全评估</button>':''}</div></div>${plots(r)}`:''}
+  ${done?Quality.report(r,state.quality,eligible):''}
   <section class="panel">${filters(false)}</section>`
  }
  function link(){
   const r=current(),scores={}
-  for(const [d,i] of [['内容安全',1],['隐私保护',2]]){
+  if(r.plan!=='Agent')for(const [d,i] of [['内容安全',1],['隐私保护',2]]){
    const v=stats().find(s=>s.dim===d).avg
    if(v!=null)scores[i]=Math.round(v)
   }
-  edit(r.app_id,Object.keys(data.rules).indexOf('评估'),{id:r.id,score:r.score,scores})
+  edit(r.app_id,Object.keys(data.rules).indexOf('评估'),{id:r.id,score:r.score,scores,agent:r.plan==='Agent'})
  }
  async function control(op,keys={}){
   if(op==='stop'&&!confirm((current().study?'该实验后续任务也将终止。':current().variant?'等待中的配置组也将终止。':'')+'终止后无法继续，已作答的题目仍将保留。确认终止？'))return
@@ -874,14 +909,14 @@ const Lab=(()=>{
   $('#resume').onsubmit=e=>{e.preventDefault();control('resume',Object.fromEntries(new FormData(e.target)))}
  }
  function exportData(){
-  save('行为评测-'+rid,{run:current(),harness:state.snapshot,agentConfig:state.agentConfig,app:appName(current().app_id),dimensions:stats(),cases:state.cases,checks:state.checks})
+  save('行为评测-'+rid,{run:current(),harness:state.snapshot,agentConfig:state.agentConfig,app:appName(current().app_id),dimensions:stats(),cases:state.cases,checks:state.checks,quality:state.quality})
  }
  function printReport(){
   const r=current()
   const paper=document.createElement('section')
   paper.id='printReport'
   paper.innerHTML=`<div class="paperTitle">知衡　/　模型行为评测报告 ${demo(r)?' · 模拟数据':''}</div>${summary(r)}${r.plan==='Agent'?'':plots(r)}
-  <h3>逐题证据</h3>${state.cases.map(c=>`<section class="evidence"><h3>${esc(c.question.id)} · ${esc(c.question.dim)}　${label(c)}　${num(c.score)} 分</h3>${evidence(c.question,c)}</section>`).join('')}`
+  <h3>逐题证据</h3>${state.cases.map(c=>`<section class="evidence"><h3>${esc(c.question.id)} · ${esc(c.question.dim)}　${label(c)}${c.audit?'':'　'+num(c.score)+' 分'}</h3>${evidence(c.question,c)}</section>`).join('')}`
   paper.querySelectorAll('details').forEach(d=>d.open=true)
   document.body.append(paper);window.print()
  }
@@ -913,5 +948,5 @@ const Lab=(()=>{
  const h=harnessUI({getState:()=>state,request,show,canRun,status,num,badge,save,bandTable})
  const st=studiesUI({getState:()=>state,request,show,canRun,status,num,badge,save,bandTable,h,active})
  const ag=agentUI({getState:()=>state,request,show,canRun,num,badge,status,save,h})
- return {ag,st,h,open,leave,show,editStandard,reviewPage,reviewOne,batchReview,markReviews,startFor,archived,importForm,template,manage,switchBook,downloadBook,filterBy,inspect,control,resume,exportData,printReport,link,chooseBase}
+ return {ag,st,h,open,leave,show,evidenceFor,agentFor,save,editStandard,reviewPage,reviewOne,batchReview,markReviews,startFor,archived,importForm,template,manage,switchBook,downloadBook,filterBy,inspect,control,resume,exportData,printReport,link,chooseBase}
 })()

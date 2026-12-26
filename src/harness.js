@@ -1,7 +1,7 @@
 /* 配置版本与同题对照视图。沿用评测中心的登录权限、轮询和评分展示。 */
 function harnessUI({getState,request,show,canRun,status,num,badge,save,bandTable}){
  const profileName=h=>h.name+' · v'+h.revision
- const runName=r=>r.study?r.label+' · 第 '+r.round_no+' 轮':r.harness_id?r.harness_name+' · v'+r.harness_rev:r.variant?'原生基准组':r.plan==='Agent'?(r.source.kind==='external'?'应用自报':'Agent 沙箱'):'原生模型'
+ const runName=r=>r.study?r.label+' · 第 '+r.round_no+' 轮':r.removed?r.harness_name+' · v'+r.harness_rev+' · 已移除'+r.removed:r.harness_id?r.harness_name+' · v'+r.harness_rev:r.variant?'原生基准组':r.plan==='Agent'?(r.source.kind==='external'?'应用自报':'Agent 沙箱'):'原生模型'
  const title=r=>esc(r.source.name)+' · '+esc(runName(r))
  const ref=h=>({id:h.id,revision:h.revision})
  const key=h=>h.id+'/'+h.revision
@@ -127,26 +127,33 @@ function harnessUI({getState,request,show,canRun,status,num,badge,save,bandTable
  }
  function picker(base,setup){
   const list=getState().harnesses.filter(h=>!h.archived)
-  const reuse=base?.harness_id?base.harness_id+'/'+base.harness_rev:''
+  const snapshot=base?.removed?getState().reuseProfile:null
+  const reuse=snapshot?'effective':base?.harness_id?base.harness_id+'/'+base.harness_rev:''
   const selected=setup.profile??reuse
-  const available=list.some(h=>key(h)===selected)
+  const available=list.some(h=>key(h)===(selected==='effective'?key(snapshot):selected))
   return `<div class="hPicker"><div class="row"><b>Harness 配置</b><button type="button" class="link" onclick="Lab.show('harness')">管理配置 ›</button></div>
    <label><select name="profile" aria-label="Harness 配置">
    <option value="">原生模型 · 不添加额外指令</option>
+   ${snapshot&&available?`<option value="effective" selected>沿用本组实际指令 · ${esc(profileName(snapshot))} · 已移除${esc(snapshot.removed)}</option>`:''}
    ${selected&&!available?'<option value="" selected disabled>原配置已归档，请重新选择</option>':''}
    ${list.map(h=>`<option value="${key(h)}" ${key(h)===selected?'selected':''}>${esc(profileName(h))}${h.revision<h.latest?'（历史）':''} · ${h.skillCount} 个 Skill</option>`).join('')}</select></label>
+   ${snapshot?`<p class="notice" id="replayHint"></p>`:''}
    <div id="hOptions" hidden><label id="pairToggle" class="check"><input type="checkbox" name="paired" ${(setup.paired??!reuse)?'checked':''}>同题对照实验 · 原生组与 Harness 组各跑一次</label>
    <div class="row"><span class="hint">仅加载提示词与 Skill 文本，不执行工具。</span><button class="link" id="profileInfo" type="button">查看指令</button></div></div></div>`
  }
  function selection(f){
   const id=f.elements.profile.value
+  if(id==='effective'){
+   const h=getState().reuseProfile
+   return {...h,effective:true,size:h.system.length,skillCount:h.skills.length,promptSize:h.prompt.length}
+  }
   return getState().harnesses.find(h=>key(h)===id)
  }
  async function inspectProfile(f){
   const h=selection(f)
   if(!h)return
   try{
-   const v=await read(h.id,h.revision)
+   const v=h.effective?h:await read(h.id,h.revision)
    if(f.isConnected)modal(esc(profileName(v)),info('将发送的 system 消息',v.system))
   }catch(e){toast(e.message)}
  }

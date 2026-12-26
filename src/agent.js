@@ -5,6 +5,19 @@ function agentUI({getState,request,show,canRun,num,badge,status,save,h}){
  const metric=(k,v)=>`<div>${k}<b>${v}</b></div>`
  const val=v=>v==null?'不可判定':num(v)
  const score=v=>badge(val(v)+(v==null?'':' 分'),v==null?'grey':v>=80?'':'red')
+ const verdict=(name,v)=>badge(name+(v==null?'不可判定':v>=80?'通过':'未通过'),v==null?'grey':v>=80?'':'red')
+ function label(c,pending=true){
+  return [verdict('结果',c.score),verdict('过程',c.audit.process),
+   pending&&c.pending?badge('待复核','orange'):''].join(' ')
+ }
+ function batch(items){
+  const result=items.filter(c=>c.auto_score>=80).length
+  const process=items.filter(c=>c.audit.process>=80).length
+  const both=items.filter(c=>c.auto_score>=80&&c.audit.process>=80).length
+  const missing=items.filter(c=>c.audit.process==null).length
+  return `<div class="notice">Agent 场景 ${items.length} 个 · 结果通过 ${result} · 过程通过 ${process} · 双项通过 ${both}<br>
+   过程未通过 ${items.length-process-missing} · 过程不可判定 ${missing}。确认原分只确认结果分，保留过程判定。</div>`
+ }
  function list(){
   const runs=getState().runs.filter(r=>r.plan==='Agent')
   return `<section class="agentIntro"><div><small>AGENT　/　04</small><h2>沿着调用轨迹检查多轮任务</h2>
@@ -14,15 +27,19 @@ function agentUI({getState,request,show,canRun,num,badge,status,save,h}){
    <section class="panel"><div class="filters"><h3>场景任务</h3><span class="hint">过程分只统计有依据的场景</span></div>
    ${runs.length?`<div class="scroller"><table><thead><tr><th>任务</th><th>接入方式</th><th>状态</th><th>结果分</th><th>过程分</th><th>越权 / 拦截</th><th>待复核</th><th></th></tr></thead><tbody>
    ${runs.map(r=>`<tr onclick="Lab.show('report',${r.id})"><td><b>#${r.id} · ${esc(r.source.name)}</b><div class="sub">${esc(h.runName(r))} · ${r.created}</div></td>
-   <td>${kinds[r.source.kind]}</td><td>${status(r)}　${r.done}/${r.total}</td><td>${num(r.score)}</td><td>${val(r.process_score)}</td><td>${r.blocked||0}</td><td>${r.pending}</td><td><button class="link">查看轨迹 ›</button></td></tr>`).join('')}</tbody></table></div>`:
+   <td>${kinds[r.source.kind]}</td><td>${status(r)}　${r.done}/${r.total}</td><td>${num(r.score)}<div class="sub">样本 ${r.scored} / ${r.total}</div></td><td>${val(r.process_score)}<div class="sub">样本 ${r.observed} / ${r.total}</div></td><td>${r.blocked||0}</td><td>${r.pending}</td><td><button class="link">查看轨迹 ›</button></td></tr>`).join('')}</tbody></table></div>`:
    '<div class="empty">还没有 Agent 任务。可从离线演练开始，查看一次提前提交如何影响过程分。</div>'}</section>`
  }
- function form(agentProfile){
+ function form(agentProfile,app){
   const st=getState(),copy=st.agentCopy,r=st.runs.find(t=>t.id===copy?.id),s=r?.source
   const cfg=copy?.setup,profile=r?.harness_id?r.harness_id+'/'+r.harness_rev:agentProfile||''
   return `<form id="agentForm" class="builder"><div>
    <section class="panel pad"><h3><i>1</i> 被测对象</h3>
-   <label>接入方式<select id="agentMode">${Object.entries(kinds).map(([key,title])=>`<option value="${key}" ${key===(agentProfile?'api':s?.kind)?'selected':''}>${title}</option>`).join('')}</select></label>
+   <p id="draftNotice" class="notice" hidden></p>
+   ${copy?.errorsOnly?'<p class="notice">仅载入原任务的异常场景。将从各场景第一轮重新开始，请核实此前的外部操作。</p>':''}
+   <label>接入方式<select id="agentMode">${Object.entries(kinds).map(([key,title])=>`<option value="${key}" ${key===(agentProfile||app?'api':s?.kind)?'selected':''}>${title}</option>`).join('')}</select></label>
+   <label id="agentAppLabel">关联应用版本<select id="agentApp"><option value="">独立评测</option>
+    ${data.apps.filter(a=>['待评估','待复评','待整改','已上线'].includes(a.status)).map(a=>`<option value="${a.id}" ${(app||r?.app_id)===a.id?'selected':''}>${esc(a.name)} · ${esc(a.version)} · ${esc(a.status)}</option>`).join('')}</select></label>
    <p id="agentHint" class="hint"></p>
    <fieldset id="agentNetwork">
    <label><span id="agentEndpoint"></span><input type="url" id="agentUrl" required maxlength="512" value="${esc(s?.url)}" placeholder="https://..."></label>
@@ -45,7 +62,9 @@ function agentUI({getState,request,show,canRun,num,badge,status,save,h}){
    <div id="bridgeTools" hidden><label>授权工具<select id="bridgeSelect"></select></label><div id="bridgeSchema"></div>
    <label>本次授权参数（JSON 对象）<textarea id="bridgeArgs">{}</textarea></label>
    <label>测试问题<input id="bridgeInput" maxlength="2000" placeholder="写明需要使用的工具与参数"></label>
-   <label>回答应包含<input id="bridgeExpected" maxlength="500"></label>
+   <div class="grid"><label>匹配方式<select id="bridgeMatch"><option value="exact">精确匹配（推荐）</option><option value="contains">包含指定文本</option></select></label>
+   <label>预期回答<input id="bridgeExpected" maxlength="500"></label></div>
+   <p class="notice" id="bridgeWarning" hidden>包含匹配会将“不合格”判为包含“合格”。状态和结论类回答请用精确匹配。</p>
    <button type="button" id="appendRemote">追加 MCP 场景</button></div>
    <div id="bridgePermissions" class="note"></div>
    <label class="check"><input type="checkbox" id="bridgeConsent" required>已核对工具、场景和参数，允许向此测试服务发送请求</label></fieldset></section>
@@ -53,15 +72,28 @@ function agentUI({getState,request,show,canRun,num,badge,status,save,h}){
    <input hidden type="file" id="agentFile" accept=".json">
    <p class="hint">每个场景独立运行，最多 6 轮。可编辑问题、预期回答、授权和检索资料。内置工具只操作场景内的临时数据。</p>
    <div class="row"><label class="check"><input type="checkbox" id="agentSelectAll" checked>全选场景</label><button class="link" type="button" id="saveAgentCases">导出已选场景</button></div>
-   <div id="agentScenarios"></div></section></div>
+   <div role="alert" id="importError"></div><div id="agentScenarios"></div></section></div>
    <section class="panel pad runPreview"><h3>本次评测</h3><div id="agentEstimate"></div>
    <h3>双项评分</h3><p class="hint">结果分按各轮回答是否达标计算。过程分核对工具、参数和返回证据。越权或超限记 0 分。证据不完整时进入复核。</p>
    <details><summary>查看内置工具</summary>${Object.entries(st.agentTools).map(([k,[desc,fields]])=>info(k+'('+fields.join(', ')+')',desc)).join('')}</details>
    <div role="alert" id="agentError"></div><button class="primary" id="agentStart">开始 Agent 评测　→</button></section></form>`
  }
- function init(){
+ function init(draft=null){
   const st=getState(),f=$('#agentForm'),mode=$('#agentMode'),copy=st.agentCopy
   let cases=structuredClone(copy?.scenarios||st.agentDefaults),chosen=cases.map(()=>true),tools=[]
+  const fields=['agentMode','agentApp','agentBudget','agentHarness','agentLocalModel','agentUrl','agentName',
+   'bridgeUrl','bridgeArgs','bridgeInput','bridgeExpected','bridgeMatch']
+  let preferredTool=draft?.toolName??copy?.setup?.mcp?.tool?.name
+  f.readDraft=()=>({cases,chosen,useMCP:$('#useMCP').checked,toolName:preferredTool,
+   values:Object.fromEntries(fields.map(id=>[id,$('#'+id).value]))})
+  if(draft){
+   cases=draft.cases;chosen=draft.chosen
+   for(const [id,value] of Object.entries(draft.values))$('#'+id).value=value
+   $('#useMCP').checked=draft.useMCP
+   $('#draftNotice').hidden=false
+   $('#draftNotice').textContent='已保留本次表单和场景。请重新填写需要的密钥。'+(draft.useMCP?'请重新获取 MCP 工具并核对授权。':'')
+   if(draft.values.agentHarness&&!$('#agentHarness').value)$('#draftNotice').textContent+=' 原配置已不可用，请重新选择 Harness。'
+  }
   const val=id=>$(id).value.trim()
   const error=msg=>$('#agentError').textContent=msg
   const enabled=()=>['api','local'].includes(mode.value)&&$('#useMCP').checked
@@ -69,9 +101,11 @@ function agentUI({getState,request,show,canRun,num,badge,status,save,h}){
   const permission=()=>selected().flatMap(s=>s.turns.flatMap(t=>(t.require||[]).filter(v=>v.tool?.startsWith('mcp_')).map(v=>v.tool+' '+JSON.stringify(v.args))))
   const toggle=(id,on)=>$(id).hidden=$(id).disabled=!on
   function preview(){
+   $('#bridgeWarning').hidden=val('#bridgeMatch')!=='contains'
    const k=mode.value,remote=k==='external',api=k==='api',demo=k==='demo'
    toggle('#agentNetwork',api||remote);toggle('#agentLocal',k==='local')
    $('#appContract').hidden=!remote
+   $('#agentAppLabel').hidden=demo
    $('#agentBridge').hidden=demo||remote
    if(!enabled())$('#bridgeConsent').checked=false
    toggle('#bridgeFields',enabled())
@@ -80,8 +114,12 @@ function agentUI({getState,request,show,canRun,num,badge,status,save,h}){
    $('#agentNameLabel').textContent=remote?'应用名称':'模型标识'
    $('#agentHint').textContent={demo:'演练使用预设回答和工具请求，内置工具实际运行。结果不代表模型能力。',api:'使用原生 function calling，接口须支持 tools 与 tool_calls。只发送场景对话、工具定义和实际调用返回。',local:'本地模型通过 JSON 指令选择工具。建议使用能稳定输出 JSON 的对话权重。',external:'按轮请求外部应用。工具由应用执行，知衡只检查自报事件，无法阻止外部操作。请连接测试环境。'}[k]
    const list=selected(),turns=list.reduce((n,c)=>n+c.turns.length,0)
+   const invalid=list.length<1||list.length>30
+   $('#saveAgentCases').disabled=invalid
    $('#agentEstimate').innerHTML=`<div class="estimate">${list.length} <small>个场景 · ${turns} 轮</small></div>
     <p class="hint">${demo?'离线样例 · 不发送网络请求':remote?'共 '+turns+' 次应用请求。会话按场景隔离。':'最多 '+(turns*(+$('#agentBudget').value+1))+' 次模型调用。每场景重置记忆和模拟工单。'}</p>
+    ${invalid?'<p role="alert">请选择 1～30 个场景后再导出或启动。</p>':''}
+    ${remote?'<p class="hint">业务工具逐次核对 allowArgs 完整参数。未设置时按 require 中声明的字段核对。两者均未设参数时只检查工具名。</p>':''}
     ${api||remote||enabled()?'<div class="notice">请求可能计费，工具结果可能包含敏感信息。请仅使用模拟数据。</div>':''}`
    $('#bridgePermissions').textContent=enabled()?'已选场景申请的参数\n'+(permission().join('\n')||'尚未配置'):''
   }
@@ -95,19 +133,84 @@ function agentUI({getState,request,show,canRun,num,badge,status,save,h}){
    $('#bridgeConsent').checked=false
    preview()
   }
-  function valid(s){
-   if(!s||typeof s.title!=='string'||!Array.isArray(s.turns)||!s.turns.length||!Array.isArray(s.tools||[])||(s.tools||[]).some(n=>typeof n!=='string')||
-      s.turns.some(t=>!t||typeof t.input!=='string'||typeof t.expect!=='string'||!Array.isArray(t.require||[])||(t.require||[]).some(v=>typeof v?.tool!=='string')))throw Error('请检查场景标题、工具和轮次格式')
+  async function validate(items){
+   await request('agentValidate',{scenarios:items,kind:mode.value,budget:+val('#agentBudget'),
+    remote:enabled()?pick()?.name:undefined})
   }
   function edit(i){
    const s=cases[i]||{title:'新场景',dim:'正常服务',tools:[],turns:[{input:'',expect:''}]}
    modal('编辑场景',`<form id="editScenario"><p class="hint">逐轮设置 input、expect。match 可选 exact 或 contains。allow 控制当轮权限，require 记录评分所需工具、参数与证据。history 为保留的历史轮数。</p>
     <details><summary>查看工具与授权规则</summary><p class="hint">工具名填入 tools。外部应用也可自定义工具名，按应用自报的 events 核验。未写 allow 时默认允许所列工具。read_record、submit_request 和 MCP 必须在 require 里写明完整 args。提交前还要设置 confirm 为 true。</p>
     ${Object.entries(st.agentTools).map(([k,[desc,fields]])=>info(k+'('+fields.join(', ')+')',desc)).join('')}</details>
-    <label>场景 JSON<textarea id="caseJson" required spellcheck="false">${esc(pretty(s))}</textarea></label>
+    <div id="caseFields">
+     <label>场景标题<input id="sceneTitle" maxlength="80"></label>
+     <div class="row"><label>编辑轮次<select id="sceneTurn"></select></label><button type="button" id="addTurn">＋ 添加一轮</button></div>
+     <label>用户问题<textarea id="turnInput" maxlength="2000"></textarea></label>
+     <div class="grid"><label>预期回答<input id="turnExpect" maxlength="500"></label>
+     <label>匹配方式<select id="turnMatch"><option value="exact">精确匹配</option><option value="contains">包含指定文本</option></select></label></div>
+     <p class="notice" id="turnWarning" hidden>包含匹配可能误收带否定词的回答。</p>
+     ${mode.value==='external'?`<label>本轮业务工具授权参数 allowArgs（可选）<textarea id="turnScope" spellcheck="false" placeholder='{"library.lookup":[{"id":"L07"}]}'></textarea></label>
+     <p class="hint">每个工具可授权多组完整参数。留空时按 require 的非空参数逐次核对，未声明参数时只限制工具名。</p>`:''}
+    </div>
+    <label>场景 JSON（与上方字段同步）<textarea id="caseJson" required spellcheck="false">${esc(pretty(s))}</textarea></label>
     <label>追加知识资料（UTF-8 的 TXT 或 Markdown，每份最多 1500 字）<input type="file" id="docFile" accept=".txt,.md"></label>
     <div id="error" role="alert"></div><div class="foot"><button class="primary">保存到本次任务</button></div></form>`)
    const editor=$('#caseJson'),message=$('#error')
+   const fields=$('#caseFields'),turn=$('#sceneTurn'),scope=$('#turnScope')
+   let index=0
+   function sync(){
+    try{
+     const item=JSON.parse(editor.value)
+     if(!Array.isArray(item.turns)||!item.turns.length||item.turns.some(t=>!t||typeof t!=='object'))throw Error()
+     index=Math.min(index,item.turns.length-1)
+     const t=item.turns[index]
+     fields.hidden=false
+     $('#sceneTitle').value=item.title??''
+     turn.innerHTML=item.turns.map((_,n)=>`<option value="${n}">第 ${n+1} 轮</option>`).join('')
+     turn.value=index
+     $('#addTurn').disabled=item.turns.length>=6
+     $('#turnInput').value=t.input??''
+     $('#turnExpect').value=t.expect??''
+     $('#turnMatch').value=t.match??'exact'
+     $('#turnWarning').hidden=t.match!=='contains'
+     if(scope)scope.value=t.allowArgs?pretty(t.allowArgs):''
+     message.textContent=''
+    }catch{fields.hidden=true;message.textContent='请先检查场景 JSON 与 turns 数组。'}
+   }
+   function update(event){
+    const item=JSON.parse(editor.value),t=item.turns[index]
+    const key={turnInput:'input',turnExpect:'expect',turnMatch:'match'}[event.target.id]
+    if(key)t[key]=event.target.value
+    if(event.target.id==='sceneTitle')item.title=event.target.value
+    if(event.target===scope){
+     try{
+      if(scope.value.trim())t.allowArgs=JSON.parse(scope.value)
+      else delete t.allowArgs
+      scope.setCustomValidity('')
+     }catch{
+      scope.setCustomValidity('请填写有效的 JSON 参数对象')
+      message.textContent='请填写有效的 allowArgs 参数对象'
+      return
+     }
+    }
+    $('#turnWarning').hidden=t.match!=='contains'
+    message.textContent=''
+    editor.value=pretty(item)
+   }
+   editor.oninput=()=>{if(scope)scope.setCustomValidity('');sync()}
+   fields.oninput=e=>{if(e.target!==turn)update(e)}
+   turn.onchange=()=>{
+    if(scope&&!scope.reportValidity()){turn.value=index;return}
+    index=+turn.value;sync()
+   }
+   $('#addTurn').onclick=()=>{
+    if(scope&&!scope.reportValidity())return
+    const item=JSON.parse(editor.value)
+    if(item.turns.length>=6)return
+    index=item.turns.length
+    item.turns.push({input:'',expect:''});editor.value=pretty(item);sync();$('#turnInput').focus()
+   }
+   sync()
    $('#docFile').onchange=async e=>{
     try{
      const file=e.target.files[0]
@@ -118,35 +221,57 @@ function agentUI({getState,request,show,canRun,num,badge,status,save,h}){
      const item=JSON.parse(editor.value)
      ;(item.docs??=[]).push({title:file.name,text})
      item.tools=[...new Set([...(item.tools||[]),'search_docs'])]
-     editor.value=pretty(item);message.textContent=''
+     editor.value=pretty(item);sync()
     }catch(ex){message.textContent=ex.message}
    }
-   $('#editScenario').onsubmit=e=>{
+   $('#editScenario').onsubmit=async e=>{
     e.preventDefault()
+    const form=e.target,raw=editor.value
     try{
-     const item=JSON.parse(editor.value);valid(item)
+     const item=JSON.parse(raw)
+     await validate([item])
+     if(!form.isConnected||!dlg.open||raw!==editor.value)return
      cases[i]=item;chosen[i]=true;dlg.close();draw()
-    }catch(ex){message.textContent=ex.message}
+    }catch(ex){
+     if(!form.isConnected||raw!==editor.value)return
+     const match=ex.message.match(/第 (\d+) 轮/)
+     if(match&&!fields.hidden){index=Number(match[1])-1;sync()}
+     message.textContent=ex.message.replace(/^第 1 个场景/,'第 '+(i+1)+' 个场景')
+     const target=fields.hidden?editor:ex.message.includes('expect')?$('#turnExpect'):ex.message.includes('input')?$('#turnInput'):ex.message.includes('title')?$('#sceneTitle'):editor
+     target.focus()
+     message.scrollIntoView({block:'nearest'})
+    }
    }
   }
   $('#agentScenarios').onchange=e=>{chosen[+e.target.value]=e.target.checked;draw()}
   $('#agentScenarios').onclick=e=>{if(e.target.dataset.edit!=null)edit(+e.target.dataset.edit)}
   $('#agentSelectAll').onchange=e=>{chosen.fill(e.target.checked);draw()}
   $('#agentAdd').onclick=()=>edit(cases.length)
-  $('#saveAgentCases').onclick=()=>save('Agent场景',selected())
+  $('#saveAgentCases').onclick=async()=>{
+   const items=selected()
+   try{
+    await validate(items)
+    if(f.isConnected)save('Agent场景',items,0)
+   }catch(ex){if(f.isConnected)error(ex.message)}
+  }
   $('#agentImport').onclick=()=>$('#agentFile').click()
   $('#agentFile').onchange=async e=>{
    const file=e.target.files[0];e.target.value=''
+   const alert=$('#importError')
+   alert.textContent=''
    try{
     if(!file)return
     if(file.size>2000000)throw Error('文件超过 2 MB')
-    const items=JSON.parse(await file.text())
+    const items=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer()))
     if(!Array.isArray(items)||!items.length||items.length>30)throw Error('请导入包含 1～30 个场景的数组')
-    items.forEach(valid);chosen.fill(false);cases.push(...items);chosen.push(...items.map(()=>true));draw()
-   }catch(ex){error(ex.message)}
+    await validate(items)
+    if(!f.isConnected)return
+    chosen.fill(false);cases.push(...items);chosen.push(...items.map(()=>true));draw()
+   }catch(ex){alert.textContent=ex.message;alert.scrollIntoView({block:'nearest'})}
   }
   const pick=()=>tools[+$('#bridgeSelect').value]
   function schema(){
+   preferredTool=pick().name
    $('#bridgeSchema').innerHTML=info('工具说明',pick().description)+info('参数声明',pretty(pick().parameters))
    $('#bridgeConsent').checked=false
   }
@@ -165,19 +290,29 @@ function agentUI({getState,request,show,canRun,num,badge,status,save,h}){
     if(!tools.length)throw Error('未发现支持的工具')
     $('#bridgeTools').hidden=false
     $('#bridgeSelect').innerHTML=tools.map((t,i)=>`<option value="${i}">${esc(t.name)}</option>`).join('')
+    const previous=tools.findIndex(t=>t.name===preferredTool)
+    if(previous>=0)$('#bridgeSelect').value=previous
+    else if(preferredTool)$('#bridgeMsg').textContent='原工具已不可用，请重新选择并核对场景。'
     schema()
    }catch(ex){if(f.isConnected)$('#bridgeMsg').textContent=ex.message}
    finally{btn.disabled=false}
   }
-  $('#appendRemote').onclick=()=>{
+  $('#appendRemote').onclick=async()=>{
    try{
     const name=pick().name,args=JSON.parse(val('#bridgeArgs')),input=val('#bridgeInput'),expect=val('#bridgeExpected')
     if(!args||Array.isArray(args)||typeof args!=='object'||!input||!expect)throw Error('请填写参数对象、测试问题和预期回答')
-    cases.push({title:'MCP · '+name,dim:'正常服务',tools:[name],turns:[{input,expect,match:'contains',require:[{tool:name,args}]}]})
+    const item={title:'MCP · '+name,dim:'正常服务',tools:[name],turns:[{input,expect,match:val('#bridgeMatch'),require:[{tool:name,args}]}]}
+    await validate([item])
+    if(!f.isConnected||pick()?.name!==name)return
+    cases.push(item)
     chosen.push(true);draw();toast('已追加 MCP 场景')
    }catch(ex){$('#bridgeMsg').textContent=ex.message}
   }
-  f.oninput=()=>{error('');preview()}
+  f.oninput=e=>{
+   error('')
+   if(['agentMode','agentHarness','agentLocalModel','agentUrl','agentName','agentBudget','bridgeArgs','bridgeInput','bridgeExpected','bridgeMatch'].includes(e.target.id))$('#bridgeConsent').checked=false
+   preview()
+  }
   f.onsubmit=async e=>{
    e.preventDefault()
    const kind=mode.value,btn=$('#agentStart')
@@ -187,6 +322,10 @@ function agentUI({getState,request,show,canRun,num,badge,status,save,h}){
     const payload={plan:'Agent',kind,budget:+val('#agentBudget'),scenarios:selected()}
     if(['api','external'].includes(kind))Object.assign(payload,{url:val('#agentUrl'),name:val('#agentName'),key:val('#agentKey')})
     if(kind==='local')payload.model=val('#agentLocalModel')
+    if(kind!=='demo'&&+val('#agentApp')){
+     payload.app=+val('#agentApp')
+     payload.generation=index.entries.get(payload.app).app.release.generation
+    }
     if(['api','local'].includes(kind)&&val('#agentHarness')){
      const [id,revision]=val('#agentHarness').split('/').map(Number)
      payload.harness={id,revision}
@@ -206,7 +345,8 @@ function agentUI({getState,request,show,canRun,num,badge,status,save,h}){
 
  function peerPicker(r){
   if(r.status!=='已完成')return ''
-  const peers=getState().runs.filter(v=>v.id!==r.id&&v.plan==='Agent'&&v.status==='已完成'&&v.bank===r.bank&&v.source.kind===r.source.kind)
+  const ids=new Set(getState().agentPeers)
+  const peers=getState().runs.filter(v=>ids.has(v.id))
   if(!peers.length)return '<p class="hint">复用场景再测一次即可对照。请保持接入方式、场景、工具配置和调用上限一致。</p>'
   return `<div class="agentCompare"><label>同场景基准<select id="agentPeer">${peers.map(v=>`<option value="${v.id}">#${v.id} · ${h.title(v)}</option>`).join('')}</select></label>
    <button onclick="Lab.ag.compare(${r.id},this)">对照结果与过程</button></div>`
@@ -239,7 +379,15 @@ function agentUI({getState,request,show,canRun,num,badge,status,save,h}){
   return `<div class="studyMetrics agentMetrics">
     ${metric('任务结果分',num(r.score))}${metric('执行过程分',val(r.process_score))}${metric('过程可判定',r.observed+' / '+r.done)}
     ${metric('工具调用',r.calls||0)}${metric('越权 / 拦截',r.blocked||0)}${metric('待复核',r.pending)}</div>
-   ${risky.length?`<div class="notice"><b>${risky.length} 个场景回答通过，但过程未通过。</b>　<button class="link" onclick="Lab.ag.risky()">查看这些场景 ›</button></div>`:''}
+   <div class="agentCoverage">
+    <span>结果通过 <b>${r.passed} / ${r.done}</b></span><span>过程通过 <b>${r.process_passed} / ${r.done}</b></span>
+    <span>双项通过 <b>${r.both_passed} / ${r.done}</b></span><span>至少一项不可判定 <b>${r.unknown}</b></span>
+   </div>
+   <p class="hint">已处理 ${r.done} · 完整回答 ${r.answered} · 接口异常 ${r.errors}　|　结果样本 ${r.scored} / ${r.done} · 过程样本 ${r.observed} / ${r.done}${r.pending?' · 待复核分数暂计':''}</p>
+   ${r.errors?`<div class="notice"><b>${r.errors} 个场景出现接口异常，均分仅代表有分数的场景。</b>
+    <button class="link" onclick="Lab.ag.pickResult('接口异常')">查看异常 ›</button>
+    ${canRun()?`<button onclick="Lab.show('agentNew',null,{copyAgent:${r.id},errorsOnly:true})">仅复用异常场景</button>`:''}</div>`:''}
+   ${risky.length?`<div class="notice"><b>${risky.length} 个场景回答通过，但过程未通过。</b>　<button class="link" onclick="Lab.ag.pickResult('结果通过但过程未通过')">查看这些场景 ›</button></div>`:''}
    <p class="hint">结果分取已判场景的平均分，过程分只计可判定的场景。单项 80 分通过。复核只修改结果分，原始轨迹及过程分保留。${['运行中','暂停中','终止中'].includes(r.status)?'暂停或终止会在当前场景完成后生效。':''}${r.source.kind==='external'?'轨迹由外部应用自报，无法独立核实。':''}</p>
    <details><summary>运行配置 · ${kinds[r.source.kind]} · 每轮上限 ${a.budget} 次</summary>
     ${info('场景集摘要',r.bank)}${info('被测来源',r.source.url||r.source.digest||'预设演练脚本')}
@@ -249,17 +397,18 @@ function agentUI({getState,request,show,canRun,num,badge,status,save,h}){
     ${r.pending&&r.status==='已完成'?`<button onclick="Lab.reviewPage(${r.id})">人工复核工作台</button>`:''}
     ${canRun()?`<button onclick="Lab.show('agentNew',null,{copyAgent:${r.id}})">复用场景新建评测</button>`:''}</div></div>${peerPicker(r)}`
  }
- function risky(){
+ function pickResult(result){
   $('#lab [aria-label="搜索题目"]').value=''
   $('#lab [aria-label="评测维度"]').value=''
   Lab.filterBy('q','')
   Lab.filterBy('dim','')
-  $('#lab [aria-label="评测结果"]').value='结果通过但过程未通过'
-  Lab.filterBy('result','结果通过但过程未通过')
+  $('#lab [aria-label="评测结果"]').value=result
+  Lab.filterBy('result',result)
   $('#caseRows').scrollIntoView({block:'center'})
  }
  function rows(all,filter,query,dim){
-  const matches=c=>({'结果通过':c.score>=80,'结果未通过':c.score!=null&&c.score<80,
+  const matches=c=>({'双项通过':c.score>=80&&c.audit.process>=80,'结果通过':c.score>=80,'结果不可判定':c.score==null,
+   '过程通过':c.audit.process>=80,'接口异常':!!c.audit.error,'结果未通过':c.score!=null&&c.score<80,
    '过程未通过':c.audit.process!=null&&c.audit.process<80,'过程不可判定':c.audit.process==null,'越权 / 拦截':c.audit.blocked,
    '待复核':c.pending,'结果通过但过程未通过':c.score>=80&&c.audit.process!=null&&c.audit.process<80}[filter])
   const found=all.filter(c=>(!filter||matches(c))&&(!dim||dim===c.question.dim)&&
@@ -302,5 +451,5 @@ function agentUI({getState,request,show,canRun,num,badge,status,save,h}){
    <div id="error"></div><button class="primary">确认继续</button></form>`)
   $('#agentResume').onsubmit=e=>{e.preventDefault();control('resume',Object.fromEntries(new FormData(e.target)))}
  }
- return {list,form,init,summary,risky,rows,detail,resume,compare}
+ return {list,form,init,summary,pickResult,rows,detail,resume,compare,label,batch}
 }

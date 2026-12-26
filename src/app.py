@@ -16,6 +16,7 @@ import lab
 import lab_export
 import local_models
 import storage
+import quality
 from scoring import DIMENSIONS, WEIGHTS, PASS_SCORE, is_passed
 from ledger_workflow import ROLES, RULES, change, require
 
@@ -28,10 +29,16 @@ def snapshot(db):
     data={t:[dict(r) for r in db.execute('SELECT * FROM '+t+' ORDER BY rowid DESC')]
           for t in ('apps','reviews','issues','filings','events')}
     linked=dict(db.execute('SELECT review_id,id FROM lab_runs WHERE review_id IS NOT NULL'))
+    extra={}
+    for link in db.execute('SELECT * FROM quality_evidence ORDER BY run_id'):
+        extra.setdefault(link['review_id'],[]).append(link['run_id'])
+    for a in data['apps']:
+        a['release']=quality.release(db,a)
     for review in data['reviews']:
         review['passed'] = is_passed(review['score'], review['veto'])
         if review['id'] in linked:
             review['run'] = linked[review['id']]
+            review['runs'] = [review['run'],*extra.get(review['id'],[])]
     data['materials']=[dict(r) for r in db.execute(
         'SELECT event_id,name,length(body) AS size FROM materials ORDER BY event_id DESC')]
     return dict(data,roles=ROLES,rules=RULES,weights=WEIGHTS,dims=DIMENSIONS,passScore=PASS_SCORE,
@@ -74,7 +81,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply({},403)
         static={'/':('index.html','text/html'),'/ledger.js':('ledger.js','text/javascript'),'/ui.js':('ui.js','text/javascript'),'/style.css':('style.css','text/css'),
                 '/agent.js':('agent.js','text/javascript'),
-                '/studies.js':('studies.js','text/javascript'),
+                '/quality.js':('quality.js','text/javascript'),'/studies.js':('studies.js','text/javascript'),
                 '/harness.js':('harness.js','text/javascript'),
                 '/lab.js':('lab.js','text/javascript'),'/lab.css':('lab.css','text/css')}
         if self.path in static:

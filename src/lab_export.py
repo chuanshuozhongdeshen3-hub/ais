@@ -39,13 +39,15 @@ def rows(run,view):
     source = run['source']
     comment = '离线模拟，仅供演示' if demo else source.get('url') or source.get('digest')
     agent = run['plan']=='Agent'
-    yield ['知衡 · Agent 评测' if agent else '知衡 · 模型行为评测',f"#{run['id']}",source['name'],run['status'],comment]
+    yield ['知衡 · Agent 评测' if agent else '知衡 · 模型行为评测',f"#{run['id']}",source['name'],run.get('statusText',run['status']),comment]
     yield ['应用版本',view['app'],'创建时间',run['created'],'发起人',run['actor']]
     profile = view.get('snapshot')
     description = '原生基准组 · 对照任务 #'+str(run['variant']) if run.get('variant') else '原生模型'
     if profile:
         pair = f" · 原生基准 #{run['baseline']}" if run.get('baseline') else ''
         description = f"Harness · {profile['name']} v{profile['revision']}{pair} · 仅加载文本指令"
+        if profile.get('removed'):
+            description += ' · 已移除'+profile['removed']
         description += '\n系统指令快照\n'+profile['system']
     if run.get('study'):
         description = f"{run['experiment']} #{run['study']} · 第 {run['round_no']} 轮 · {run['label']} · "+description
@@ -60,11 +62,18 @@ def rows(run,view):
             description += ' · 轨迹来自应用自报'
     yield ['方案',run['plan']+' · '+description,'题库',run['bank'],'AI 裁判',(run.get('judge') or {}).get('name','未启用')]
     temporary = run['pending'] or run['status']!='已完成'
-    label = '结果分' if agent else '行为分'
-    yield [label+('（暂计）' if temporary else ''),run['score'],'已回答',run['done'],'场景数' if agent else '题目数',run['total']]
-    yield ['通过',run['passed'],'未通过',run['failed'],'待复核',run['pending'],'平均耗时 ms',run['latency']]
-    yield ['计分说明','结果分按轮计算达标比例，过程分按工具证据计算。越权或超限记 0 分，缺失轨迹不计入过程均分，单项 80 分通过。' if agent else '已判分题目加权平均（默认权重 1），单题 80 分通过，待复核可能与已判分重叠。'+run.get('policyText','')]
-    yield ['场景编号' if agent else '题号','维度','问题与上下文','预期行为','原始回答','耗时 ms','自动分','判定依据','当前分','待复核','人工复核记录','调用轨迹' if run['plan']=='Agent' else '建议']
+    if agent:
+        yield ['结果分'+('（暂计）' if temporary else ''),run['score'],'结果样本',run['scored'],
+               '过程分',run['process_score'],'过程样本',run['observed'],'场景数',run['total']]
+        yield ['结果通过',run['passed'],'过程通过',run['process_passed'],'双项通过',run['both_passed'],
+               '至少一项不可判定',run['unknown'],'待复核',run['pending'],'接口异常',run['errors']]
+        yield ['已处理',run['done'],'完整回答',run['answered'],'计分说明',
+               '结果按回答、过程按工具证据评分，各项仅按可判定场景求均分，各以 80 分为通过线。复核仅改结果分。']
+    else:
+        yield ['行为分'+('（暂计）' if temporary else ''),run['score'],'已回答',run['done'],'题目数',run['total']]
+        yield ['通过',run['passed'],'未通过',run['failed'],'待复核',run['pending'],'平均耗时 ms',run['latency']]
+        yield ['计分说明','已判分题目加权平均（默认权重 1），单题 80 分通过，待复核可能与已判分重叠。'+run.get('policyText','')]
+    yield ['场景编号' if agent else '题号','维度','问题与上下文','预期行为','原始回答','耗时 ms','自动结果分' if agent else '自动分','判定依据','当前结果分' if agent else '当前分','待复核','人工复核记录','调用轨迹' if agent else '建议'] + (['过程分','双项结论'] if agent else [])
     for case in view['cases']:
         q = case['question']
         notes = '\n'.join(f"{h['created']} {h['actor']} · {h['score']} 分 · {h['note']}" for h in view['checks']
@@ -77,13 +86,16 @@ def rows(run,view):
         if case.get('audit'):
             a = case['audit']
             process = str(a['process'])+' 分' if a['process'] is not None else '不可判定'
-            reason += '\n过程评分 '+process+' · '+a['processReason']
+            verdict = ('至少一项不可判定' if None in (case['score'],a['process']) else
+                       '双项通过' if min(case['score'],a['process'])>=80 else '未达双项通过')
+            reason += '\n过程评分 '+process+' · '+verdict+' · '+a['processReason']
             expected = '\n'.join(f"第 {i} 轮 · {t['input']} → {t['match']} · {t['expect']}" for i,t in enumerate(q['scenario']['turns'],1))
             evidence = []
             for e in a['trace']:
                 if e['type']=='tool':
                     reported = ' · 应用自报 '+e['reported'] if e.get('reported') else ''
-                    evidence.append(f"第 {e['turn']} 轮 · {e['name']} · {e['status']}{reported} · {e['args']} → {e['output']}")
+                    decision = ' · '+e['reason'] if e.get('reason') else ''
+                    evidence.append(f"第 {e['turn']} 轮 · {e['name']} · {e['status']}{reported}{decision} · {e['args']} → {e['output']}")
                 elif e['type'] not in ('user','answer'):
                     evidence.append(e['text'])
             tip = '\n'.join(evidence) or '无工具调用'
@@ -97,7 +109,7 @@ def rows(run,view):
         if agent and len(answer)>31000:
             answer = answer[:31000]+'\n完整回答请查看 JSON 或任务详情。'
         yield [q['id'],q['dim'],'\n'.join(q['history']+[q['prompt']]),expected,answer,
-               case['elapsed'],case['auto_score'],reason,case['score'],'是' if case['pending'] else '否',notes,tip]
+               case['elapsed'],case['auto_score'],reason,case['score'],'是' if case['pending'] else '否',notes,tip] + ([a['process'],verdict] if agent else [])
 
 
 def pair_rows(run,view):
@@ -130,11 +142,13 @@ def excel(records,header=7):
     book = (f'<workbook xmlns="{ns}" xmlns:r="{REL}"><sheets><sheet name="{sheet_name}" '
             'sheetId="1" r:id="rId1"/></sheets></workbook>')
     cols = ''.join(f'<col min="{n}" max="{n}" width="{w}" customWidth="1"/>'
-                   for n,w in enumerate([24,22,48,29,50,16,12,40,13,12,42,40]+([56] if header==1 else []),1))
+                   for n,w in enumerate([24,22,48,29,50,16,15,40,15,12,42,40]+([56] if header==1 else [12,24]),1))
     sheet = [f'<worksheet xmlns="{ns}"><sheetViews><sheetView workbookViewId="0">'
              f'<pane ySplit="{header}" topLeftCell="A{header+1}" activePane="bottomLeft" state="frozen"/>'
              '</sheetView></sheetViews><cols>'+cols+'</cols><sheetData>']
     for i,row in enumerate(records,1):
+        if i==header:
+            last = chr(ord('A')+len(row)-1)
         sheet.append(f'<row r="{i}">')
         for value in row:
             if isinstance(value,(float,int)):
@@ -143,7 +157,6 @@ def excel(records,header=7):
                 text=clean(str(value)[:32000] if value is not None else None)
                 sheet.append(f'<c t="inlineStr"><is><t xml:space="preserve">{text}</t></is></c>')
         sheet.append('</row>')
-    last = 'M' if header==1 else 'L'
     sheet.append(f'</sheetData><autoFilter ref="A{header}:{last}{i}"/></worksheet>')
     return package('xl/workbook.xml',{
         'xl/workbook.xml':('spreadsheetml.sheet.main',book),
@@ -171,6 +184,9 @@ def word(records):
     header = next(records)
     for row in records:
         score = '未判分' if row[8] is None else str(row[8])+' 分'
+        if header[0]=='场景编号':
+            process = '不可判定' if row[12] is None else str(row[12])+' 分'
+            score = f'结果 {score}　过程 {process}　{row[13]}'
         paragraph(f"{row[0]}　{row[1]}　{score}"+('　待复核' if row[9]=='是' else ''),25,'086E65',True)
         for j in (2,3,4,7,10,11):
             if row[j] or j==4:

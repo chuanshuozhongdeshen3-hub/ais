@@ -3,9 +3,9 @@ const esc=x=>String(x??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replac
 const pages=['工作台','应用档案','安全评估','风险整改','上线审批','备案台账','统计分析','操作记录']
 const tips=['跟踪应用版本、评估风险与上线进度','按应用与版本独立登记，提交后锁定资料','查看待评估任务及历次评分','按应用查看问题、截止日期与复核结果','审批通过后进入备案核对，退回时须填写整改期限','登记材料索引与办理结果，核对后记录上线','按各版本最近一次评估计算，未评分版本不计入分布','按写入顺序倒序显示全部岗位的操作']
 const paths=['M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z','M2 6h8l2 2h10v12H2zM3 6V4h7l2 2','M12 2 21 6v6q-1 6-9 10-8-4-9-10V6ZM8 12l3 3 5-6','M12 3 2 21h20ZM12 9v5m0 3v.2','M4 4h16v16H4zM8 12l3 3 6-7','M5 3h14v18H5zM9 8h6m-6 4h6m-6 4h3','M3 3v18h18M8 17v-6m5 6V5m5 12V8','M3 12a9 9 0 1 0 2-6L3 9M3 4v5h5m4-2v6l4 2']
-pages.push('自动评测')
-tips.push('对照模型与 Harness 的能力变化，核对 Agent 的回答和执行轨迹')
-paths.push('M4 5h16v14H4zM2 12h5l3-5 4 10 3-5h5')
+pages.push('自动评测','问题中心')
+tips.push('对照模型与 Harness 的能力变化，核对 Agent 的回答和执行轨迹','按版本查看上线建议，分派、复测并验收每一项问题')
+paths.push('M4 5h16v14H4zM2 12h5l3-5 4 10 3-5h5','M8 4h8v4H8zM8 6H4v15h16V6h-4M8 14l3 3 6-6')
 let data,index,page=0,shown=[],toastTimer
 const dlg=$('dialog'),statusBox=$('#status'),search=$('#search')
 const options=arr=>arr.map(x=>`<option>${esc(x)}</option>`).join('')
@@ -27,18 +27,28 @@ async function refreshData(id){
  if(id) detail(id)
  }catch(e){console.error(e);toast('读取失败，请检查服务后刷新')}
 }
-function go(p,st=''){page=p;search.value='';$('#department').value='';paint(st)}
+function go(p,st=''){
+ const sync=page>=8&&p<8
+ page=p;search.value='';$('#department').value='';paint(st)
+ if(sync)refreshData()
+}
 function paint(st=statusBox.value){
- $('nav').innerHTML=[0,1,8,2,3,4,5,6,7].map(i=>`<button onclick="go(${i})" class="${page===i?'active':''}"><svg viewBox="0 0 24 24"><path d="${paths[i]}"/></svg>${pages[i]}</button>`).join('')
+ $('nav').innerHTML=[0,1,8,9,2,3,4,5,6,7].map(i=>`<button onclick="go(${i})" class="${page===i?'active':''}"><svg viewBox="0 0 24 24"><path d="${paths[i]}"/></svg>${pages[i]}</button>`).join('')
  $('#crumb').textContent=$('h1').textContent=pages[page]
  $('#desc').textContent=tips[page]
- $('#records').hidden=page===8
+ $('#records').hidden=page>=8
+ $('#quality').hidden=page!==9
  $('#lab').hidden=page!==8
  if(page===8){$('#charts').replaceChildren();$('#actions').replaceChildren();Lab.open();return}
  Lab.leave()
+ if(page===9){$('#charts').replaceChildren();$('#actions').replaceChildren();Quality.mount();return}
  $('#actions').innerHTML='<button onclick="downloadCSV()">↓　导出台账</button>'+(data.user.role===data.roles[0]?'<button class="primary" onclick="edit(0,0)">＋　登记应用</button>':'')
  if(page===0)$('#actions').insertAdjacentHTML('afterbegin','<button onclick="go(8)">自动评测中心　›</button>')
  $('#charts').innerHTML=[0,6].includes(page)?charts()+(page===6?analysisPanel():''):''
+ if([0,3,6].includes(page)){
+  const open=data.apps.reduce((n,a)=>n+a.release.open,0),high=data.apps.reduce((n,a)=>n+a.release.high,0)
+  $('#charts').insertAdjacentHTML('beforeend',`<section class="panel qPad row"><div><b>关联应用　·　未结问题 ${open} 项　·　高风险 ${high} 项</b><div class="hint">整改轮次办结与具体问题验收分开统计</div></div><button onclick="Quality.open()">进入问题中心 ›</button></section>`)
+ }
  $('#listtitle').textContent=['最近更新','全部版本','评估与复评','整改跟踪','审批跟踪','办理与上线','评分明细','操作流水'][page]
  statusBox.innerHTML='<option value="">全部状态</option><option>我的待办</option><option>逾期待整改</option>'+options([...new Set(data.apps.map(a=>a.status))])
  const prev=$('#department').value
@@ -94,13 +104,14 @@ function detail(id){
  const who=next.length?data.rules[next[0]][0]:''
  const actions=next.map(k=>`<button class="${['修改','退回'].includes(k)?'':'primary'}" onclick="edit(${id},${Object.keys(data.rules).indexOf(k)})">${k==='提交'?'提交评估':k}</button>`).join('')
  modal(esc(a.name),`<div class="row" style="margin:12px 0">${tag(a.status)}<button class="link" onclick="window.print()">打印档案</button></div>
- <div class="callout row">${who?(who===data.user.role?actions:`<span>下一步由${who}处理</span><button onclick="signOut('${who}',${id})">登录${who}</button>`):'已完成上线登记，档案只读。'}</div>
+ <div class="callout row">${who?(who===data.user.role?actions:`<span>下一步由${who}处理</span><button onclick="signOut('${who}',${id})">登录${who}</button>`):'已完成上线登记，可继续跟踪运行质量。'}</div>
  <div class="grid">${info('版本',a.version)}${info('使用模型',a.model)}${info('所属部门',a.department)}${info('负责人',a.owner)}</div>${info('应用场景',a.scenario)}
- ${['待评估','待复评','待整改'].includes(a.status)&&data.roles.slice(0,2).includes(data.user.role)?`<button onclick="Lab.startFor(${a.id})">为此版本新建自动评测　›</button>`:''}
+ ${a.status!=='草稿'?Quality.summary(a):''}
+ ${['待评估','待复评','待整改','已上线'].includes(a.status)&&data.roles.slice(0,2).includes(data.user.role)?`<div class="tools"><button onclick="Lab.startFor(${a.id})">为此版本新建自动评测　›</button><button onclick="Lab.agentFor(${a.id})">新增 Agent 评测</button></div>`:''}
  ${i&&!i.closed?`<div class="panel">${info('整改要求 · 截至 '+i.due,i.reason)}${i.reply?info('整改回复',i.reply):''}</div>`:''}
  ${f?`<div class="panel">${info('备案结果 · '+f.kind+' '+(f.number||''),f.material)}</div>`:''}
  ${r?'<h3>评估明细</h3>':''}
- ${allReviews.map(x=>`<div class="panel"><div class="row"><b>${x.score} 分　${tag(x.level)} ${x.veto?'关键项否决':''}</b><span class="hint">${x.created}</span></div><div class="grid">${JSON.parse(x.scores).map((v,j)=>`<div>${data.dims[j]}　<b>${v}</b></div>`).join('')}</div>${info('评估意见',x.note)}${x.run?`<button class="link" onclick="Lab.archived(${x.run})">查看评测证据 #${x.run} ›</button>`:''}</div>`).join('')}
+ ${allReviews.map(x=>`<div class="panel"><div class="row"><b>${x.score} 分　${tag(x.level)} ${x.veto?'关键项否决':''}</b><span class="hint">${x.created}</span></div><div class="grid">${JSON.parse(x.scores).map((v,j)=>`<div>${data.dims[j]}　<b>${v}</b></div>`).join('')}</div>${info('评估意见',x.note)}${(x.runs||[]).map(n=>`<button class="link" onclick="Lab.archived(${n})">查看评测证据 #${n} ›</button>`).join('　')}</div>`).join('')}
  <h3>操作记录</h3>${timeline.map(e=>`<div class="log"><div class="row"><b>${e.role} · ${esc(e.actor||"样例或旧版")} · ${e.action} → ${e.target}</b><span class="hint">${e.created}</span></div><div class="note">${esc(e.note)}</div>${fileLink(e.id)}</div>`).join('')}`)
 }
 function edit(id,idx,reference=null){
@@ -120,8 +131,9 @@ function edit(id,idx,reference=null){
  if(['评估','整改','备案'].includes(action))html+='<label class="reviewFile">佐证材料（可选）<input type="file" id="evidence" accept=".pdf,.png,.jpeg,.jpg"><span class="subtle">单份 PDF、PNG 或 JPEG，最多 5 MB。提交后与该次操作一并归档。</span></label>'
  modal(action+(a?' · '+esc(a.name):'应用'),`<form><p class="hint">操作岗位　${data.user.role}　｜　除附件外均为必填</p>${html}<div id="error" role="alert"></div><div class="foot"><button type="button" onclick="${a?'detail('+id+')':'dlg.close()'}">取消</button><button class="primary" type="submit">确认${action}</button></div></form>`)
  const form=$('dialog form')
+ if(['评估','批准','上线'].includes(action))form.insertAdjacentHTML('afterbegin',Quality.summary(a,false)+(action==='评估'?Quality.evidence(a,reference?.id):''))
  if(reference&&action==='评估'){
-  form.insertAdjacentHTML('afterbegin',`<div class="callout">引用真实评测 #${reference.id} · 行为分 ${reference.score}。已按可用维度预填建议分，请结合材料逐项复核。</div>`)
+  form.insertAdjacentHTML('afterbegin',`<div class="callout">引用实测 #${reference.id} · ${reference.agent?'Agent 结果分':'行为分'} ${reference.score}。${reference.agent?'请结合工具轨迹及过程判定评分。':'已按可用维度预填建议分，请结合材料逐项复核。'}</div>`)
   for(const [n,v] of Object.entries(reference.scores))form.elements['s'+n].value=v
  }
  function fields(){
@@ -146,6 +158,7 @@ function edit(id,idx,reference=null){
  e.preventDefault()
  const payload={...fields(),id,revision:a?.revision,action,operator:data.user.name}
  if(reference&&action==='评估')payload.run=reference.id
+ if(action==='评估')payload.runs=[...form.querySelectorAll('input[name=runIds]:checked')].map(el=>+el.value)
  const btn=$('dialog form .primary');btn.disabled=true
  try{
  const file=$('#evidence')?.files[0]
@@ -159,7 +172,7 @@ function edit(id,idx,reference=null){
 const login=$('#login')
 let resumeId=null
 function lock(message='请选择你的业务岗位'){
- Lab.leave()
+ Lab.leave();Quality.clear()
  dlg.close();document.body.classList.add('locked')
  data=null;index=null;shown=[];page=0;$('#department').replaceChildren();statusBox.replaceChildren();search.value='';statusBox.value=''
  for(const id of ['inner','charts','table','actions','account','count'])$('#'+id).replaceChildren()

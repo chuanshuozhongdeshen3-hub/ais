@@ -137,7 +137,7 @@ class MCP:
 
     def discover(self):
         hello = self.rpc('initialize',dict(protocolVersion=VERSION,capabilities={},
-                         clientInfo=dict(name='ZhiHeng',version='4.0')))
+                         clientInfo=dict(name='ZhiHeng',version='4.2')))
         require(hello.get('protocolVersion')==VERSION,'MCP 服务须支持协议 '+VERSION)
         post(self.url,self.key,dict(jsonrpc='2.0',method='notifications/initialized'),rpc=True,session=self.session)
         params,tools = {},[]

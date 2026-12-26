@@ -44,6 +44,8 @@ module.exports=async ({appUrl,p,click,fill,shot,errors})=>{
     await p.fill('#repeatCount','2')
    }
    await p.selectOption('select[name=book]','custom')
+   // 这组测试只对照定分题，显式关闭低分复核。默认开启由问题中心测试验证。
+   await p.uncheck('[name=reviewFailed]')
    await p.setInputFiles('#custom input',{name:'sample.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(questions))})
    if(k==='交叉评测')await shot('form')
    await click('开始评测　→')

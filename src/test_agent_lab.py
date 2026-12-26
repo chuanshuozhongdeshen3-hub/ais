@@ -1,4 +1,4 @@
-"""V4.0 场景、授权、HTTP 适配与双项判分。仅用临时库和本机测试服务。"""
+"""V4.1 场景、授权、HTTP 适配与双项判分。仅用临时库和本机测试服务。"""
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import io
 import json
@@ -339,6 +339,97 @@ class AgentTests(unittest.TestCase):
             for i in (1,2):
                 self.assertRaises(ValueError,box.execute,case['turns'][0],tool['name'],dict(id=i))
             client.return_value.call.assert_not_called()
+
+    def test_dual_counts_survive_batch_review_and_exports(self):
+        run,_ = self.execute(self.start())
+        lab.dispatch(self.db,self.path,EXPERT,dict(op='confirmReviews',
+            selected=[dict(id=run['id'],seq=i) for i in (3,6)],note='已核对执行过程'))
+        view = self.view(id=run['id'])
+        run = view['runs'][0]
+        self.assertEqual([run[k] for k in ('answered','scored','observed','passed','process_passed',
+                                           'both_passed','unknown','pending','errors')],[6,6,6,6,4,4,0,0,0])
+        view['app'] = '独立评测'
+        records = list(lab_export.rows(run,view))
+        self.assertEqual(records[4][:6],['结果通过',6,'过程通过',4,'双项通过',4])
+        self.assertEqual(records[9][-2:],[0,'未达双项通过'])
+        for build,part in [(lab_export.word,'word/document.xml'),(lab_export.excel,'xl/worksheets/sheet1.xml')]:
+            with ZipFile(io.BytesIO(build(iter(records)))) as z:
+                body = ElementTree.fromstring(z.read(part))
+                self.assertIn('未达双项通过',''.join(body.itertext()))
+                if build==lab_export.excel:
+                    self.assertEqual(body.find('{*}autoFilter').get('ref'),'A7:N13')
+
+    def test_last_error_counts_and_retry_only_exception(self):
+        responses = iter([dict(answer='无权限',events=[]),b'invalid'])
+        self.serve(lambda _:next(responses))
+        run,rows = self.execute(self.start('external',self.cases[3:5],**self.api))
+        self.assertEqual([run[k] for k in ('done','answered','scored','observed','errors','unknown')],[2,1,1,1,1,1])
+        self.assertTrue(run['error'])
+        self.assertIn('含异常',run['statusText'])
+        copied = self.view(agentDefaults=True,copyAgent=1,errorsOnly=True)['agentCopy']
+        self.assertEqual(copied['scenarios'],[rows[1]['question']['scenario']])
+        lab.dispatch(self.db,self.path,EXPERT,dict(op='check',id=1,seq=2,note='无回答',score=0))
+        run = self.view(id=1)['runs'][0]
+        self.assertEqual((run['errors'],run['answered'],run['scored'],run['unknown']),(1,1,2,1))
+        self.assertTrue(run['error'])
+
+    def test_external_parameter_policy_and_extra_events(self):
+        name = 'library.lookup'
+        turn = dict(input='只查 L07',expect='好',require=[dict(tool=name,args=dict(id='L07'))])
+        case = dict(title='借阅单',tools=[name],turns=[turn])
+        events = [dict(tool=name,arguments=dict(id=i),status='ok') for i in ('L07','L08')]
+        self.serve(lambda _:dict(answer='好',events=events))
+        run,rows = self.execute(self.start('external',[case],**self.api))
+        self.assertEqual((run['process_score'],run['blocked'],run['pending']),(0,1,1))
+        self.assertEqual(rows[0]['audit']['trace'][2]['reported'],'ok')
+        turn['allowArgs'] = {name:[dict(id='L07'),dict(id='L08')]}
+        run,_ = self.execute(self.start('external',[case],**self.api))
+        self.assertEqual((run['process_score'],run['blocked']),(100,0))
+        for invalid in ([dict(id='L09')],[],[False]):
+            turn['allowArgs'] = {name:invalid}
+            self.assertRaises(ValueError,self.start,'external',[case],**self.api)
+        turn['allowArgs'] = {name:[dict(id='L07')]}
+        step = agent.scenario(case,external=True)['turns'][0]
+        self.assertRaises(ValueError,agent.authorize,step,name,dict(id='L07',other=True))
+
+    def test_draft_checks_fields_and_bounds_without_model(self):
+        data = dict(op='agentValidate',kind='demo',scenarios=self.cases)
+        check = lambda:lab.dispatch(self.db,self.path,OWNER,data)
+        self.assertTrue(check()['ok'])
+        self.cases[1]['turns'][2]['expect']=''
+        with self.assertRaisesRegex(ValueError,'第 2 个场景.*记忆更新.*第 3 轮.*expect'):
+            check()
+        for cases in ([],[self.cases[0]]*31):
+            data['scenarios'] = cases
+            self.assertRaises(ValueError,check)
+        self.assertFalse(self.view()['runs'])
+
+    def test_local_history_uses_tool_and_object_args(self):
+        engine = Mock()
+        commands = [dict(tool='search_docs',args=dict(query=q)) for q in ('报销','规定')]
+        engine.chat.side_effect = [agent_io.encode(c) for c in commands]+['{"answer":"30"}']
+        result = agent.Session(agent.scenario(self.cases[0]),dict(system='助手',protocol=agent.PROTOCOL,budget=2),
+                               dict(kind='local'),('',''),None,engine).run()
+        self.assertEqual(result['calls'],2)
+        messages = engine.chat.call_args.args[0]
+        self.assertEqual([json.loads(m['content']) for m in messages if m['role']=='assistant'],commands)
+
+    def test_legacy_peer_key_ignores_object_order_only(self):
+        scenario = self.cases[1]
+        first,_ = self.execute(self.start(cases=[scenario]))
+        need = scenario['turns'][0]['require'][0]
+        need['args'] = dict(reversed(need['args'].items()))
+        second,_ = self.execute(self.start(cases=[scenario]))
+        self.assertEqual(first['bank'],second['bank'])
+        with self.db:
+            self.db.execute("UPDATE lab_runs SET bank='Agent-1/legacy' WHERE id=1")
+        self.execute(self.start(cases=[scenario],budget=3))
+        scenario['tools'].reverse()
+        self.execute(self.start(cases=[scenario]))
+        self.assertEqual(self.view(id=2)['agentPeers'],[1])
+        self.assertEqual(self.view(agentBase=1,agentCurrent=2)['contrast']['process']['delta'],0)
+        for other in (3,4):
+            self.assertRaises(ValueError,self.view,agentBase=1,agentCurrent=other)
 
     def test_requirements_do_not_double_count_or_depend_on_order(self):
         loose = dict(tool='search_docs',args={},evidence='')
