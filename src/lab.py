@@ -19,6 +19,7 @@ import model_api
 import question_bank as bank
 import storage
 import quality
+import assurance
 from ledger_workflow import OWNER, EXPERT, field, require
 
 ACTIVE = ('运行中','暂停中','终止中')
@@ -306,6 +307,13 @@ def create(db,user,data):
             db.execute('INSERT INTO lab_replays(run_id,effective) VALUES(?,?)',(rid,encode(profile)))
     if agent:
         db.execute('INSERT INTO agent_runs(run_id,setup) VALUES(?,?)',(rid,encode(agent)))
+    if aid and source['kind']!='demo':
+        if data['plan']=='同题' or (parent and assurance.environment(db,parent)!=assurance.environment(db,rid)):
+            db.execute('INSERT INTO release_comparisons VALUES(?)',(rid,))
+        elif 'feedback' in data:
+            ref = field(data,'feedback',180)
+            require(not any(k and k in ref for k in keys),'请勿填写密钥')
+            assurance.import_run(db,aid,rid,'业务反馈',ref,stamp)
     return baseline or rid,keys
 
 
@@ -332,6 +340,9 @@ def save_review(db,user,rid,seq,score,note,*,pending_only=False,confirm=False):
         require(case['auto_score'] is not None,'未评分题目须逐题人工打分')
         score = case['auto_score']
     require(type(score) is int and 0<=score<=100,'请输入 0～100 的整数分数')
+    if row['app_id'] and score>=80:
+        audit = db.execute('SELECT audit FROM agent_results WHERE run_id=? AND seq=?',(rid,seq)).fetchone()
+        require(not audit or not json.loads(audit[0]).get('critical'),'关键回答未达标，不能直接改为通过，请按原场景重新验证')
     bank.check_level(json.loads(case['question']),score)
     db.execute('UPDATE lab_cases SET score=?,pending=0 WHERE run_id=? AND seq=?',(score,rid,seq))
     db.execute('INSERT INTO lab_checks(run_id,seq,actor,score,note,created) VALUES(?,?,?,?,?,?)',
@@ -352,12 +363,12 @@ def confirm_reviews(db,user,data):
 
 def transition(db,user,data):
     op = data['op']
-    if op in ('start','resume','retestIssue'):
+    if op in ('start','resume','retestIssue','replayPlan'):
         require(not db.execute('SELECT 1 FROM lab_runs WHERE status IN (?,?,?)',ACTIVE).fetchone(),
                 '已有评测运行中，请先暂停或等待完成')
     if op=='start':
         return create(db,user,data)
-    if op=='retestIssue':
+    if op in ('retestIssue','replayPlan'):
         return quality.retest(db,user,data,now(),secrets)
     if op=='check':
         save_review(db,user,data.get('id'),data.get('seq'),data.get('score'),field(data,'note'),
@@ -486,9 +497,11 @@ def dispatch(db,path,user,data):
     op = data.get('op')
     if op=='view':
         return view(db,data)
-    if op in ('qualityBoard','qualityDetail'):
+    if op in ('qualityBoard','qualityDetail','planDetail'):
         with db:
             db.execute('BEGIN')
+            if op=='planDetail':
+                return quality.plan_detail(db,data)
             if op=='qualityDetail':
                 return quality.detail(db,data)
             return dict(items=quality.board(db),apps=[dict(a,release=quality.release(db,a))

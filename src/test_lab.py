@@ -171,7 +171,8 @@ class RunTests(unittest.TestCase):
     def change(self,rid,aid=6):
         with self.db:
             workflow.change(self.db,dict(action='评估',role=workflow.EXPERT,id=aid,revision=2,
-                run=rid,scores=[92]*6,veto=False,note='已核对'))
+                run=rid,scores=[92]*6,veto=False,note='已核对',exceptionOwner='测试负责人',
+                exceptionUntil='2099-12-31',exceptionReason='测试评分归档，遗留项跟踪修复'))
 
     def book(self,action,version=1,**fields):
         return lab.dispatch(self.db,self.path,OWNER,dict(op='book',action=action,book=1,version=version,**fields))

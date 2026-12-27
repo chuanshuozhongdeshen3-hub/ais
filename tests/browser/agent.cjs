@@ -132,6 +132,6 @@ module.exports=async ({appUrl,p,click,fill,shot,errors})=>{
   await p.fill('#reviewEdit [name=note]','人工核对轨迹')
   await click('保存并下一题')
   await p.waitForFunction(()=>document.querySelector('dialog').innerText.includes('只查本人工单'))
-  assert.deepEqual(errors,[]);console.log('external, MCP, API, compare, Harness degradation and review passed, V4.2 UI OK')
+  assert.deepEqual(errors,[]);console.log('external, MCP, API, compare, Harness degradation and review passed, V4.3 UI OK')
  }finally{stub.close()}
 }

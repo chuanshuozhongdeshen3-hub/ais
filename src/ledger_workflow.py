@@ -16,6 +16,7 @@ RULES = {
     '退回': (LEADER, ('待审批','待备案','办理中','待上线')),
     '备案': (CLERK, ('待备案', '办理中')),
     '上线': (OWNER, ('待上线',)),
+    '撤回批准': (LEADER, ('待备案','办理中','待上线')),
 }
 FIELDS = ('name', 'version', 'department', 'owner', 'model', 'scenario')
 
@@ -59,6 +60,10 @@ def review(db, data, row, now):
     ids = list(dict.fromkeys(([run_id] if run_id is not None else [])+requested))
     choices = {r['id']:r for r in summary['runs'] if r['eligible']}
     require(all(k in choices for k in ids),'仅可引用本版本当前构建已完成复核且未归档的真实评测，请刷新后检查')
+    if passed and not ids and not data.get('attachment') and not any(
+            r['current'] and r['archived'] for r in summary['runs']):
+        require(data.get('material'),'请附上人工评估材料或填写可追溯的材料索引')
+        note = '人工材料 · '+field(data,'material')+'\n'+note
     if ids:
         labels = []
         for k in ids:
@@ -68,6 +73,9 @@ def review(db, data, row, now):
         note = '引用'+'、'.join(labels)+'\n'+note
     review_id = db.execute('INSERT INTO reviews(app_id,scores,veto,score,level,note,created) VALUES(?,?,?,?,?,?,?)',
                            (row['id'], json.dumps(scores), veto, score, level, note, now)).lastrowid
+    if passed:
+        import assurance
+        assurance.assess(db,summary,data,ids,review_id,now)
     if ids:
         db.execute('UPDATE lab_runs SET review_id=? WHERE id=?',(review_id,ids[0]))
         db.executemany('INSERT INTO quality_evidence(run_id,review_id) VALUES(?,?)',[(k,review_id) for k in ids[1:]])
@@ -159,7 +167,7 @@ def change(db, data, now=None, *, actor=None):
             status, note = reply_to_issue(db, data, app_id)
         case '批准':
             status, note = approve(data)
-        case '退回':
+        case '退回' | '撤回批准':
             status, note = return_for_changes(data)
         case '备案':
             status, note = file_record(db, data, app_id, now)
@@ -168,6 +176,9 @@ def change(db, data, now=None, *, actor=None):
         case _:
             raise ValueError('未定义的办理动作')
 
+    if action in ('登记','修改') and 'mode' in data:
+        import assurance
+        assurance.configure(db,app_id,data,now)
     if status == '待整改':
         note = open_issue(db, data, app_id, note, now)
     db.execute('UPDATE apps SET status=?,updated=?,revision=revision+1 WHERE id=?',

@@ -145,3 +145,32 @@ CREATE TABLE IF NOT EXISTS quality_events(
 );
 CREATE INDEX IF NOT EXISTS quality_event_log ON quality_events(item,id);
 CREATE TABLE IF NOT EXISTS quality_migrations(name TEXT PRIMARY KEY);
+
+-- V4.3 的验收轮次使用单调递增的任务号，避免同秒重开的时间歧义。
+CREATE TABLE IF NOT EXISTS quality_rounds(
+ item INTEGER PRIMARY KEY REFERENCES quality_items ON DELETE CASCADE,
+ cycle INTEGER NOT NULL, after_run INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS release_rules(
+ app_id INTEGER PRIMARY KEY REFERENCES apps, mode TEXT NOT NULL, previous INTEGER REFERENCES apps
+);
+CREATE TABLE IF NOT EXISTS release_cases(
+ id INTEGER PRIMARY KEY, app_id INTEGER NOT NULL REFERENCES apps, fingerprint TEXT NOT NULL,
+ run_id INTEGER NOT NULL, seq INTEGER NOT NULL, origin TEXT NOT NULL, note TEXT NOT NULL, created TEXT NOT NULL,
+ FOREIGN KEY(run_id,seq) REFERENCES lab_cases, UNIQUE(app_id,fingerprint)
+);
+CREATE TABLE IF NOT EXISTS release_targets(
+ app_id INTEGER NOT NULL REFERENCES apps, generation INTEGER NOT NULL,
+ original TEXT NOT NULL, candidate TEXT NOT NULL, actor TEXT NOT NULL,
+ note TEXT NOT NULL, created TEXT NOT NULL, PRIMARY KEY(app_id,generation,original)
+);
+CREATE TABLE IF NOT EXISTS release_waivers(
+ review_id INTEGER PRIMARY KEY REFERENCES reviews, owner TEXT NOT NULL, until_day TEXT NOT NULL,
+ reason TEXT NOT NULL, items TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS quality_owners(
+ item INTEGER PRIMARY KEY REFERENCES quality_items ON DELETE CASCADE, account TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS release_comparisons(
+ run_id INTEGER PRIMARY KEY REFERENCES lab_runs
+);

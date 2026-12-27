@@ -862,6 +862,7 @@ const Lab=(()=>{
    ${!running&&r.status!=='等待中'?`<a href="/reports/${r.id}.docx" download>Word</a><a href="/reports/${r.id}.xlsx" download>Excel</a><button onclick="Lab.exportData()">导出 JSON</button><button onclick="Lab.printReport()">打印 / PDF</button>`:''}</div></div>
    <p class="hint">任务 #${r.id}　/　${esc(appName(r.app_id))}　/　${r.plan} 评测 ${r.parent?'· 基准 #'+r.parent:''}　/　${r.created} · ${esc(r.actor)}</p>
    <div class="row"><b>${esc(h.runName(r))}</b>${r.study?st.link(r):r.variant||r.baseline?h.pairLink(r,'同题对照实验'):''}</div>
+   <p class="hint">任务原始报告含输入、回答及可能的工具参数，供内部核查。对外分享请使用问题中心的脱敏摘要。</p>
    ${r.status==='等待中'&&!r.study?`<p class="hint">等待原生基准组完成。如需继续或终止，请进入 <button class="link" onclick="Lab.show('report',${r.baseline})">任务 #${r.baseline}</button>。</p>`:''}
    ${r.study&&r.status==='等待中'?'<p class="hint">请在实验中查看当前任务进度。</p>':''}
    ${state.snapshot?h.detail(state.snapshot,r.plan==='Agent'):''}

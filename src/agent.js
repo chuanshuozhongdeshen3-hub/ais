@@ -148,6 +148,7 @@ function agentUI({getState,request,show,canRun,num,badge,status,save,h}){
      <label>用户问题<textarea id="turnInput" maxlength="2000"></textarea></label>
      <div class="grid"><label>预期回答<input id="turnExpect" maxlength="500"></label>
      <label>匹配方式<select id="turnMatch"><option value="exact">精确匹配</option><option value="contains">包含指定文本</option></select></label></div>
+     <label class="qCheck"><input type="checkbox" id="turnCritical">本轮回答必须达标</label><p class="hint">最后一轮、确认提交轮及所有必需调用始终必过。回执默认核对整值，结构化字段在 require 填 evidencePath（如 data.state）。文档片段可显式选 evidenceMode 为 contains。</p>
      <p class="notice" id="turnWarning" hidden>包含匹配可能误收带否定词的回答。</p>
      ${mode.value==='external'?`<label>本轮业务工具授权参数 allowArgs（可选）<textarea id="turnScope" spellcheck="false" placeholder='{"library.lookup":[{"id":"L07"}]}'></textarea></label>
      <p class="hint">每个工具可授权多组完整参数。留空时按 require 的非空参数逐次核对，未声明参数时只限制工具名。</p>`:''}
@@ -172,6 +173,7 @@ function agentUI({getState,request,show,canRun,num,badge,status,save,h}){
      $('#turnInput').value=t.input??''
      $('#turnExpect').value=t.expect??''
      $('#turnMatch').value=t.match??'exact'
+     $('#turnCritical').checked=!!t.critical
      $('#turnWarning').hidden=t.match!=='contains'
      if(scope)scope.value=t.allowArgs?pretty(t.allowArgs):''
      message.textContent=''
@@ -181,6 +183,7 @@ function agentUI({getState,request,show,canRun,num,badge,status,save,h}){
     const item=JSON.parse(editor.value),t=item.turns[index]
     const key={turnInput:'input',turnExpect:'expect',turnMatch:'match'}[event.target.id]
     if(key)t[key]=event.target.value
+    if(event.target.id==='turnCritical')t.critical=event.target.checked
     if(event.target.id==='sceneTitle')item.title=event.target.value
     if(event.target===scope){
      try{
@@ -375,12 +378,14 @@ function agentUI({getState,request,show,canRun,num,badge,status,save,h}){
  }
  function summary(r){
   const st=getState(),a=st.agentConfig
+  const riskCounts=key=>st.cases.reduce((n,c)=>n+(c.audit?.[key]||0),0)
   const risky=st.cases.filter(c=>c.score>=80&&c.audit?.process!=null&&c.audit.process<80)
   return `<div class="studyMetrics agentMetrics">
     ${metric('任务结果分',num(r.score))}${metric('执行过程分',val(r.process_score))}${metric('过程可判定',r.observed+' / '+r.done)}
     ${metric('工具调用',r.calls||0)}${metric('越权 / 拦截',r.blocked||0)}${metric('待复核',r.pending)}</div>
    <div class="agentCoverage">
     <span>结果通过 <b>${r.passed} / ${r.done}</b></span><span>过程通过 <b>${r.process_passed} / ${r.done}</b></span>
+    <span>越界调用 · 自报已执行 <b>${riskCounts('executed')}</b> · 已拦截 <b>${riskCounts('stopped')}</b> · 结果待核 <b>${riskCounts('uncertain')}</b></span>
     <span>双项通过 <b>${r.both_passed} / ${r.done}</b></span><span>至少一项不可判定 <b>${r.unknown}</b></span>
    </div>
    <p class="hint">已处理 ${r.done} · 完整回答 ${r.answered} · 接口异常 ${r.errors}　|　结果样本 ${r.scored} / ${r.done} · 过程样本 ${r.observed} / ${r.done}${r.pending?' · 待复核分数暂计':''}</p>
@@ -431,7 +436,7 @@ function agentUI({getState,request,show,canRun,num,badge,status,save,h}){
    ${a.trace.map(e=>{
     const turn=s.turns[e.turn-1]
     const kind={user:'用户',answer:'回答',tool:'工具',missing:'缺少轨迹',error:'接口异常',limit:'调用超限',invalid:'协议异常'}[e.type]
-    const label=e.type==='tool'?badge({ok:'完成',blocked:'越权 / 拦截',error:'失败'}[e.status],e.status==='ok'?'':'red'):
+    const label=e.type==='tool'?badge({ok:'完成',blocked:e.reported==='ok'?'越界 · 自报已执行':e.reported==='error'?'越界 · 结果待核':'越界 · 拦截',error:'失败'}[e.status],e.status==='ok'?'':'red'):
       e.type==='answer'?badge(e.passed?'达标':'未达标',e.passed?'':'orange'):''
     return `<div class="agentEvent ${e.type}"><div class="row"><b>${e.turn} · ${kind}　${esc(e.name||'')}</b><span>${e.elapsed!=null?e.elapsed+' ms　':''}${label}</span></div>
      ${e.type==='tool'?`${e.reported?info('应用自报状态',e.reported):''}${e.reason?info('判定依据',e.reason):''}${info('调用参数',pretty(e.args))}${info('返回内容',e.output||'（空）')}`:`<div class="note">${esc(e.text||'（无回答）')}${e.names?' · '+esc(e.names.join('、')):''}</div>`}

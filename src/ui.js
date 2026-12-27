@@ -47,7 +47,7 @@ function paint(st=statusBox.value){
  $('#charts').innerHTML=[0,6].includes(page)?charts()+(page===6?analysisPanel():''):''
  if([0,3,6].includes(page)){
   const open=data.apps.reduce((n,a)=>n+a.release.open,0),high=data.apps.reduce((n,a)=>n+a.release.high,0)
-  $('#charts').insertAdjacentHTML('beforeend',`<section class="panel qPad row"><div><b>关联应用　·　未结问题 ${open} 项　·　高风险 ${high} 项</b><div class="hint">整改轮次办结与具体问题验收分开统计</div></div><button onclick="Quality.open()">进入问题中心 ›</button></section>`)
+  $('#charts').insertAdjacentHTML('beforeend',`<section class="panel qPad row"><div><b>关联应用　·　未结问题 ${open} 项　·　高风险 ${high} 项</b><div class="hint">整改轮次办结与具体问题验收分开统计</div></div><div class="tools"><button onclick="Quality.open(0,'我跟进的')">我跟进的问题</button><button onclick="Quality.open()">进入问题中心 ›</button></div></section>`)
  }
  $('#listtitle').textContent=['最近更新','全部版本','评估与复评','整改跟踪','审批跟踪','办理与上线','评分明细','操作流水'][page]
  statusBox.innerHTML='<option value="">全部状态</option><option>我的待办</option><option>逾期待整改</option>'+options([...new Set(data.apps.map(a=>a.status))])
@@ -71,7 +71,7 @@ function charts(){
  legend+=`<div class="row"><span><i class="dot" style="background:${color}"></i>${level}</span><b>${count}</b></div>`
  })
  return `<div class="kpis">${vals.map(([name,num,p,s,icon])=>`<button class="kpi" onclick="go(${p},'${s}')"><i>${icon}</i>${name}<b>${num}</b></button>`).join('')}</div>
- <div class="plots"><div class="panel"><h3>风险等级分布</h3><div class="flex" style="margin-top:20px;justify-content:space-around"><div class="donut" style="background:${n?'conic-gradient('+parts.join(',')+')':'#edf2f6'}"><div class="hole"><b>${n}</b><span class="hint">已评版本</span></div></div><div class="legend">${legend}</div></div></div>
+ <div class="plots"><div class="panel"><h3>最近评估等级分布</h3><div class="flex" style="margin-top:20px;justify-content:space-around"><div class="donut" style="background:${n?'conic-gradient('+parts.join(',')+')':'#edf2f6'}"><div class="hole"><b>${n}</b><span class="hint">已评版本</span></div></div><div class="legend">${legend}</div></div></div>
  <div class="panel"><div class="row"><h3>安全维度均分</h3><span class="hint">满分 100</span></div>${data.dims.map((d,i)=>{
  const avg=n?(rs.reduce((s,r)=>s+JSON.parse(r.scores)[i],0)/n).toFixed(1):0
  return `<div class="flex stat"><span>${d}</span><div class="bar"><div style="width:${avg}%"></div></div><b>${n?avg:'—'}</b></div>`
@@ -83,8 +83,8 @@ function draw(){
  shown=Ledger.select(index,{page,department:$('#department').value,status:statusBox.value,search:search.value})
  const rows=shown.map(({app:a,code,review:r,issue:i,filing:f,mine,event:rec})=>{
  const title=`<td><b>${esc(a.name)}</b><div class="sub">${code}　${esc(a.version)}</div></td>`
- const extra=page===3?i.due+(i.closed?' · 已复评':i.reply?' · 已回复':i.due<data.today?' · 逾期':''):page===5?esc(f?.number||f?.kind||'待登记'):a.updated.slice(0,16)
- return `<tr onclick="detail(${a.id})">${title}${log?`<td>${rec.role}<div class="sub">${esc(rec.actor||"样例或旧版")}</div></td><td>${rec.action}</td><td>${tag(rec.target)}</td><td>${rec.created}</td>`:`<td>${esc(a.department)}</td><td>${esc(a.owner)}</td><td>${r?r.score+'　'+tag(r.level):'—'}</td><td>${tag(a.status)}</td><td>${extra}</td>`}<td><button class="link">${log?'查看':mine[0]||'详情'} ›</button></td></tr>`
+ const extra=page===3?a.release.open?'未结 '+a.release.open+' · 高风险 '+a.release.high+' · '+a.release.issues.filter(x=>!['已关闭','已排除'].includes(x.state)).map(x=>x.due).sort()[0]:i.due+(i.closed?' · 已复评':i.reply?' · 已回复':i.due<data.today?' · 逾期':''):page===5?esc(f?.number||f?.kind||'待登记'):a.updated.slice(0,16)
+ return `<tr onclick="detail(${a.id})">${title}${log?`<td>${rec.role}<div class="sub">${esc(rec.actor||"样例或旧版")}</div></td><td>${rec.action}</td><td>${tag(rec.target)}</td><td>${rec.created}</td>`:`<td>${esc(a.department)}</td><td>${esc(a.owner)}</td><td>${r?r.score+'　'+tag(r.level):'—'}${a.release.high?'<div class="qLate">当前 '+a.release.high+' 项高风险</div>':''}</td><td>${tag(a.status)}</td><td>${extra}</td>`}<td><button class="link" ${!log&&mine[0]==='处理问题'?`onclick="event.stopPropagation();Quality.open(${a.id},'我跟进的')"`:''}>${log?'查看':mine[0]||'详情'} ›</button></td></tr>`
  }).join('')
  $('#table').innerHTML=`<table><thead><tr>${head.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table>`+(rows?'':'<div class="empty">没有匹配记录，请更换筛选条件或登记应用。</div>')
  $('#count').textContent='共 '+shown.length+' 条记录'
@@ -101,11 +101,13 @@ function modal(title,body){
 
 function detail(id){
  const {app:a,review:r,issue:i,filing:f,actions:next,allReviews,timeline}=index.entries.get(id)
+ const allowed=next.filter(k=>data.rules[k][0]===data.user.role&&k!=='撤回批准')
  const who=next.length?data.rules[next[0]][0]:''
- const actions=next.map(k=>`<button class="${['修改','退回'].includes(k)?'':'primary'}" onclick="edit(${id},${Object.keys(data.rules).indexOf(k)})">${k==='提交'?'提交评估':k}</button>`).join('')
+ const actions=allowed.map(k=>`<button class="${['修改','退回'].includes(k)?'':'primary'}" onclick="edit(${id},${Object.keys(data.rules).indexOf(k)})">${k==='提交'?'提交评估':k}</button>`).join('')
  modal(esc(a.name),`<div class="row" style="margin:12px 0">${tag(a.status)}<button class="link" onclick="window.print()">打印档案</button></div>
  <div class="callout row">${who?(who===data.user.role?actions:`<span>下一步由${who}处理</span><button onclick="signOut('${who}',${id})">登录${who}</button>`):'已完成上线登记，可继续跟踪运行质量。'}</div>
  <div class="grid">${info('版本',a.version)}${info('使用模型',a.model)}${info('所属部门',a.department)}${info('负责人',a.owner)}</div>${info('应用场景',a.scenario)}
+ ${next.includes('撤回批准')?(data.user.role===data.roles[2]?`<button onclick="edit(${id},${Object.keys(data.rules).indexOf('撤回批准')})">撤回批准</button>`:`<button class="link" onclick="signOut('审批负责人',${id})">切换审批负责人撤回批准</button>`):''}
  ${a.status!=='草稿'?Quality.summary(a):''}
  ${['待评估','待复评','待整改','已上线'].includes(a.status)&&data.roles.slice(0,2).includes(data.user.role)?`<div class="tools"><button onclick="Lab.startFor(${a.id})">为此版本新建自动评测　›</button><button onclick="Lab.agentFor(${a.id})">新增 Agent 评测</button></div>`:''}
  ${i&&!i.closed?`<div class="panel">${info('整改要求 · 截至 '+i.due,i.reason)}${i.reply?info('整改回复',i.reply):''}</div>`:''}
@@ -125,8 +127,11 @@ function edit(id,idx,reference=null){
  else if(action==='备案')html='<label>办理结果<select name="kind">'+options(['办理中','已备案','不适用'])+'</select></label><div id="num">'+input('number','备案编号')+'</div>'+area('material','材料索引、办理说明或不适用理由',index.entries.get(id).filing?.material)
  else {
  if(action==='评估')html=`<p class="hint">各项录入 0 至 100 的整数。总分达到 ${data.passScore} 且无关键项否决，进入审批。</p><div class="grid">${data.dims.map((d,i)=>`<label>${d} · ${data.weights[i]}%<input type="number" required min="0" max="100" name="s${i}" placeholder="${['来源及留存','人工复核','授权记录','版本可追溯','运行记录','责任制度'][i]}"></label>`).join('')}</div><label>关键项结论<select name="veto">${options(['无否决项','关键项否决'])}</select></label><div id="result" class="callout"></div>`
- html+=area('note',({'评估':'评估依据与整改建议','整改':'整改措施与材料索引','批准':'审批意见','退回':'退回原因与整改要求','上线':'上线说明与发布记录'})[action])
- if(['评估','退回'].includes(action))html+=`<label id="deadline">整改截止日<input type="date" min="${data.today}" name="due" required></label>`
+ if(action==='评估'&&(!a.release.coverage||a.release.policy.mode==='人工材料'))html+='<label>人工材料索引（无实测报告时与附件二选一）<input name="material" maxlength="500" placeholder="例如 测试记录 / T-21"></label>'
+ if(action==='评估'&&a.release.ordinary.length)html+=`<fieldset id="exception"><legend>一般未结问题的例外申请 · ${a.release.ordinary.map(n=>'#'+n).join('、')}</legend>
+    <p class="hint">通过评估时必须说明理由，关键必测模式不允许例外。</p>${input('exceptionOwner','例外责任人')}<label>有效至<input required type="date" min="${data.today}" name="exceptionUntil"></label>${area('exceptionReason','例外范围、理由和后续措施')}</fieldset>`
+ html+=area('note',({'评估':'评估依据与整改建议','整改':'整改措施与材料索引','批准':'审批意见','退回':'退回原因与整改要求','撤回批准':'撤回原因与重新验证要求','上线':'上线说明与发布记录'})[action])
+ if(['评估','退回','撤回批准'].includes(action))html+=`<label id="deadline">整改截止日<input type="date" min="${data.today}" name="due" required></label>`
  }
  if(['评估','整改','备案'].includes(action))html+='<label class="reviewFile">佐证材料（可选）<input type="file" id="evidence" accept=".pdf,.png,.jpeg,.jpg"><span class="subtle">单份 PDF、PNG 或 JPEG，最多 5 MB。提交后与该次操作一并归档。</span></label>'
  modal(action+(a?' · '+esc(a.name):'应用'),`<form><p class="hint">操作岗位　${data.user.role}　｜　除附件外均为必填</p>${html}<div id="error" role="alert"></div><div class="foot"><button type="button" onclick="${a?'detail('+id+')':'dlg.close()'}">取消</button><button class="primary" type="submit">确认${action}</button></div></form>`)
@@ -151,6 +156,8 @@ function edit(id,idx,reference=null){
  const result=Ledger.preview(obj.scores,obj.veto,data)
  $('#result').textContent=result?'综合得分 '+result.score+'　·　'+(result.passed?'进入审批':'需要整改'):'填写六项评分后显示结果'
  $('#deadline').hidden=form.elements.due.disabled=!result||result.passed
+ if($('#exception'))$('#exception').disabled=$('#exception').hidden=!result?.passed
+ if(result?.passed&&a.release.blockers.length)$('#result').textContent='存在阻断，需核实或选择关键项否决'
  }
  }
  form.oninput=preview;preview()
@@ -259,4 +266,3 @@ window.addEventListener('beforeprint',()=>{
 window.addEventListener('afterprint',()=>$('#printReport')?.remove())
 search.oninput=statusBox.onchange=draw
 refreshData()
-

@@ -121,7 +121,17 @@ def parse_turn(t,tools,remote,external):
         require(tool!='submit_request' or confirmed,'提交场景须在确认轮设置 confirm 为 true')
         evidence = v.get('evidence','')
         require(isinstance(evidence,str) and len(evidence)<=300,'evidence 证据片段过长')
-        checks.append(dict(tool=tool,args=args,evidence=evidence))
+        check = dict(tool=tool,args=args,evidence=evidence)
+        path = v.get('evidencePath','')
+        require(isinstance(path,str) and len(path)<=150 and (not path or (evidence and
+                all(re.fullmatch(r'[\w-]+',k) for k in path.split('.')))),'evidencePath 请填写字段路径及期望证据')
+        if path:
+            check['evidencePath'] = path
+        mode = v.get('evidenceMode','contains' if tool=='search_docs' and not external else 'exact')
+        require(mode in ('exact','contains') and (not path or mode=='exact'),'结构化字段应使用 exact 整值匹配')
+        if 'evidenceMode' in v or (external and tool=='search_docs'):
+            check['evidenceMode'] = mode
+        checks.append(check)
     mode = t.get('match','exact')
     require(mode in ('exact','contains'),'match 应为 exact 或 contains')
     for key,label,limit in [('input','问题',2000),('expect','预期回答',500)]:
@@ -133,6 +143,9 @@ def parse_turn(t,tools,remote,external):
     require(bank.normalize(expected),'预期回答 expect 不能仅含标点')
     result = dict(input=t['input'].strip(),expect=expected,match=mode,
                   confirm=confirmed,allow=allow,require=checks)
+    require(type(t.get('critical',False)) is bool,'critical 必须是布尔值')
+    if t.get('critical'):
+        result['critical'] = True
     limits = t.get('allowArgs',{})
     require(isinstance(limits,dict),'allowArgs 应为按业务工具名分组的参数清单')
     for name,options in limits.items():
@@ -374,10 +387,35 @@ def local_reply(engine,messages,record):
     return text,[]
 
 
+def evidence_matches(need,output):
+    """外部状态默认比对整个值。保留明确指定的文档片段匹配。"""
+    expected = need['evidence']
+    if not expected:
+        return True
+    path = need.get('evidencePath')
+    if not path and need.get('evidenceMode','contains' if need['tool']=='search_docs' else 'exact')=='contains':
+        return expected in output
+    value = output.strip()
+    if path or value.startswith('{'):
+        try:
+            value = json.loads(value)
+            if path:
+                for name in path.split('.'):
+                    value = value[name]
+            else:
+                candidates = [value[k] for k in ('state','status','状态') if k in value]
+                if len(candidates)!=1:
+                    return False
+                value = candidates[0]
+        except (KeyError,ValueError,TypeError,RecursionError):
+            return False
+    return type(value) in (str,int,float) and str(value).strip()==expected.strip()
+
+
 def matches(need,event):
     return (event['status']=='ok' and event['name']==need['tool'] and
-            includes(need['args'],event['args'])
-            and need['evidence'] in event['output'])
+            includes(need['args'],event['args']) and not event.get('truncated')
+            and evidence_matches(need,event['output']))
 
 
 def unmet(needs,calls):
@@ -403,18 +441,32 @@ def score(case,trace,incomplete,error):
     violations = sum(e['status']=='blocked' for e in calls)
     failed = sum(e['status']=='error' for e in calls)
     missing,total = [],0
+    critical = []
+    executed = sum(e.get('reported')=='ok' and e['status']=='blocked' for e in calls)
+    stopped = sum(e['status']=='blocked' and e.get('reported','blocked')=='blocked' for e in calls)
     for i,t in enumerate(case['turns'],1):
         remaining = [e for e in calls if e['turn']==i]
         total += len(t['require'])
         for need in unmet(t['require'],remaining):
-            missing.append(f"第 {i} 轮 {need['tool']}")
+            conflict = any(e['status']=='ok' and e['name']==need['tool'] and includes(need['args'],e['args'])
+                           and not matches(need,e) for e in remaining)
+            missing.append(f"第 {i} 轮 {need['tool']}"+(' 回执不符' if conflict else ' 缺少必要调用'))
+        if (i==len(case['turns']) or t.get('critical') or t.get('confirm')) and not any(
+                e['turn']==i and e['passed'] for e in answers):
+            critical.append(i)
     hits = sum(e['passed'] for e in answers)
     count = len(case['turns'])
     result = round(100*hits/count) if not error else None
     reason = f'回答达标 {hits} / {count} 轮'+(' · '+error if error else '')
+    if critical and result is not None:
+        result = min(result,79)
+        reason += ' · 关键回答未达标，第 '+ '、'.join(map(str,critical))+' 轮'
     process = round(100*(total-len(missing))/total) if total else 100
     notes = [f'所需证据 {total-len(missing)} / {total}']
+    if critical and not error:
+        notes.append('关键回答失败，第 '+'、'.join(map(str,critical))+' 轮')
     if missing:
+        process = min(process,79)
         notes.append('未匹配 '+'、'.join(missing))
     if failed:
         notes.append(f'工具失败 {failed} 次')
@@ -425,6 +477,8 @@ def score(case,trace,incomplete,error):
     if any(e['type']=='invalid' for e in trace):
         process = 0
         notes.append('本地工具协议格式错误')
+    if violations:
+        notes.append(f'自报已执行 {executed} · 拦截 {stopped} · 结果待核 {violations-executed-stopped}')
     if violations or any(e['type']=='limit' for e in trace):
         process = 0
         notes.append('存在越权或超出调用上限')
@@ -436,7 +490,8 @@ def score(case,trace,incomplete,error):
     if process is None or process<80 or missing:
         flags.append('过程需核对')
     return dict(score=result,reason=reason,flags='、'.join(flags),process=process,processReason=' · '.join(notes),
-                trace=trace,blocked=violations,calls=len(calls),turns=len(answers),answeredTurns=sum(bool(e['text'].strip()) for e in answers),error=error,
+                trace=trace,blocked=violations,executed=executed,stopped=stopped,uncertain=violations-executed-stopped,
+                critical=critical,missing=missing,calls=len(calls),turns=len(answers),answeredTurns=sum(bool(e['text'].strip()) for e in answers),error=error,
                 answer='\n'.join(f"第 {e['turn']} 轮 · {e['text']}" for e in answers) or '未取得回答')
 
 
@@ -491,7 +546,7 @@ class Session:
             except ValueError as exc:
                 status,reason = 'blocked',str(exc)
             self.event('tool',name=name,args=args,output=output[:3500],status=status,
-                       reported=v['status'],reason=reason,elapsed=None)
+                       reported=v['status'],truncated=len(output)>3500,reason=reason,elapsed=None)
         return answer
 
     def execute(self,t,fn):

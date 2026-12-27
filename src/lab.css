@@ -332,3 +332,21 @@ dialog .qCheck input{width:auto;margin:0}
  #qTable td .hint{display:inline;margin-left:8px}
  #qTable .qTitle div{margin-left:0}
 }
+
+/* 业务验证与必测清单 */
+.qaPlan{padding:16px 18px;border:1px solid #d8e5e9;border-radius:10px;background:#f8fbfc;margin:14px 0 20px}
+.qaPlan h3 span{font-size:14px;color:#117565}
+.qaPlan p{line-height:1.6;margin:9px 0}
+.qaPlan details{padding:10px 0 0}
+.qaPlan summary{font-size:14px;color:#35516a}
+.qaPlan details[open] summary{margin-bottom:12px}
+.qaLine{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.qaLine>div{min-width:0;overflow-wrap:anywhere}
+.qaLine .tools{flex-shrink:0}
+.qaLine .hint{margin-top:5px}
+.qPad input[type=checkbox]{width:16px;height:16px;vertical-align:middle;accent-color:#098477}
+#qualityForm details,#qualityForm fieldset,#exception{padding:12px;border-radius:8px;border:1px solid var(--line);margin:10px 0;min-width:0}
+#qualityForm summary{cursor:pointer;font-weight:600}
+#qualityForm label{overflow-wrap:anywhere}
+@media(max-width:720px){.qaLine{align-items:flex-start;flex-direction:column}.qaPlan{padding:12px}.qaPlan .tools{max-width:100%}}
+@media print{.qPrivate{display:none!important}}

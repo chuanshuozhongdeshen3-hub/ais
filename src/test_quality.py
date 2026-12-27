@@ -196,7 +196,13 @@ class QualityTests(unittest.TestCase):
 
     def test_retest_on_different_source_keeps_original(self):
         rid = self.start(['答错'],custom=[OK])
-        newer = self.rerun(answers=['好'],changeTarget=True,name='新构建',url='http://127.0.0.1:8881/v1')
+        config = dict(answers=['好'],changeTarget=True,name='新构建',url='http://127.0.0.1:8881/v1')
+        with self.assertRaisesRegex(ValueError,'确认对应关系'):
+            self.rerun(**config)
+        self.view('qualityChange',action='build',app=self.aid,note='测试接口迁移',generation=0)
+        self.assertRaises(ValueError,self.rerun,**config)
+        newer = self.rerun(**config,confirmTarget=True,targetNote='发布单 T01 已核实')
+        self.assertRaises(ValueError,self.rerun,answers=['好'])
         self.assertEqual(json.loads(lab.run_row(self.db,rid)['source'])['name'],API['name'])
         self.assertEqual(json.loads(lab.run_row(self.db,newer)['source'])['name'],'新构建')
         self.assertEqual(self.item()['state'],'待验收')

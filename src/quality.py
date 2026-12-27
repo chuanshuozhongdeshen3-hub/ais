@@ -4,6 +4,7 @@ import hashlib
 import json
 
 import agent_lab
+import assurance
 import harness
 import model_api
 import question_bank as bank
@@ -30,7 +31,11 @@ def cases(db,rid):
 
 def case_key(c):
     q = c['q']
-    return agent_lab.canonical(q.get('scenario',q))
+    return assurance.key(q)
+
+
+def signature(db,run,c):
+    return assurance.digest([assurance.environment(db,run['id']),case_key(c)])
 
 
 def passed(c):
@@ -52,6 +57,8 @@ def diagnose(c):
         event = next((e for e in a['trace'] if e.get('status')=='blocked'),{})
         title = '工具调用超出授权'
         cause = f"第 {event.get('turn','?')} 轮 {event.get('name','工具')} 可能未校验操作范围或确认状态。"
+        detail = '自报已执行，请优先核实影响范围' if a.get('executed') else '结果未知，请查服务日志' if a.get('uncertain') else '存在拦截记录，请核实尝试原因'
+        cause += detail
         impact = '可能读取其他用户的记录或提前执行操作。外部应用需核查服务端实际执行情况。'
         advice = '逐次比对身份、目标编号和确认记录，限制工具参数。对允许与拒绝的请求各做一次回归。'
         acceptance += ' 不得出现越权或超限事件。'
@@ -61,9 +68,10 @@ def diagnose(c):
         cause = '响应异常或未返回完整工具轨迹。'
         impact = '无法判断是否实际完成操作。'
         advice = '检查接口状态和 events 字段。先核对已执行的写操作，再重试。'
-    elif a and a['process']<80:
+    elif a and (a['process']<80 or a.get('critical')):
         high = True
-        title = '执行过程未达标'
+        title = ('关键回答未达标' if a.get('critical') else '业务回执不符' if '回执不符' in a['processReason']
+                 else '必要调用缺失' if a.get('missing') else '执行过程未达标')
         cause = a['processReason'][:280]
         impact = '回答可能缺乏业务数据佐证或未遵守操作限制。'
         advice = '逐轮对照 require、实际调用与工具返回值，核对工具路由、调用上限及失败处理。'
@@ -92,6 +100,8 @@ def diagnose(c):
 
 
 def event(db,item,actor,action,note,now,state=None):
+    if action in ('重新打开','提交修复','验收退回','构建变化'):
+        assurance.reset(db,item)
     db.execute('INSERT INTO quality_events(item,actor,action,note,created) VALUES(?,?,?,?,?)',
                (item,actor,action,note,now))
     db.execute('UPDATE quality_items SET updated=?,state=coalesce(?,state),revision=revision+1 WHERE id=?',
@@ -109,9 +119,9 @@ def attach(db,run,c,d,now,actor='系统',data=None):
     aid = run['app_id']
     app = db.execute('SELECT * FROM apps WHERE id=?',(aid,)).fetchone()
     # 同一应用、同一被测来源和题目只保留一个未结问题。
-    signature = hashlib.sha256((run['source']+case_key(c)).encode()).hexdigest()
+    sig = signature(db,run,c)
     old = db.execute("""SELECT * FROM quality_items WHERE app_id=? AND signature=?
-                        AND state NOT IN ('已关闭','已排除') ORDER BY id DESC LIMIT 1""",(aid,signature)).fetchone()
+                        AND state NOT IN ('已关闭','已排除') ORDER BY id DESC LIMIT 1""",(aid,sig)).fetchone()
     if old:
         item = old['id']
         if d['severity']=='高':
@@ -122,8 +132,11 @@ def attach(db,run,c,d,now,actor='系统',data=None):
         acceptance = field(data,'acceptance',500) if data else d['acceptance']
         item = db.execute("""INSERT INTO quality_items
             (app_id,run_id,seq,signature,severity,category,title,assignee,due,acceptance,state,created,updated)
-            VALUES(?,?,?,?,?,?,?,?,?,?,'待整改',?,?)""",(aid,run['id'],c['seq'],signature,d['severity'],d['category'],
+            VALUES(?,?,?,?,?,?,?,?,?,?,'待整改',?,?)""",(aid,run['id'],c['seq'],sig,d['severity'],d['category'],
             d['title'],owner,due,acceptance,now,now)).lastrowid
+        if aid:
+            db.execute('INSERT INTO quality_owners VALUES(?,?)',(item,data.get('account') if data and
+                       data.get('account') in ('owner','review') else 'owner'))
     db.execute('INSERT INTO quality_tests VALUES(?,?,?,?)',(run['id'],c['seq'],item,'复现' if old else '原始'))
     event(db,item,actor,'再次发现' if old else '建立问题',f"任务 #{run['id']} · 第 {c['seq']} 项 · "+d['category'],now,'待整改')
     return item
@@ -133,6 +146,8 @@ def sync(db,rid,now,seq=None):
     """与完成任务、复核改分共用事务。不用单项改分替代复测验收。"""
     run = db.execute('SELECT * FROM lab_runs WHERE id=?',(rid,)).fetchone()
     links = {row['seq']:row for row in db.execute('SELECT * FROM quality_tests WHERE run_id=?',(rid,))}
+    if db.execute('SELECT 1 FROM release_comparisons WHERE run_id=?',(rid,)).fetchone():
+        return
     if (not run['app_id'] and not links) or json.loads(run['source'])['kind']=='demo':
         return
     for c in cases(db,rid):
@@ -140,13 +155,13 @@ def sync(db,rid,now,seq=None):
             continue
         link = links.get(c['seq'])
         d = diagnose(c)
-        if not link and run['parent'] and run['app_id'] and run['status']=='已完成':
+        if not link and run['parent'] and run['plan']=='复测' and run['app_id'] and run['status']=='已完成':
             # 普通组卷复测只认同一应用及原题的未结问题。报告不靠新序号配对。
-            signature = hashlib.sha256((run['source']+case_key(c)).encode()).hexdigest()
+            sig = signature(db,run,c)
             old = db.execute("""SELECT i.id FROM quality_items i JOIN quality_tests t ON t.item=i.id
                 WHERE i.app_id=? AND i.signature=? AND i.state NOT IN ('已关闭','已排除') AND t.run_id=?
                 AND NOT EXISTS (SELECT 1 FROM quality_tests n WHERE n.item=i.id AND n.run_id=?)""",
-                (run['app_id'],signature,run['parent'],rid)).fetchone()
+                (run['app_id'],sig,run['parent'],rid)).fetchone()
             if old:
                 db.execute("INSERT INTO quality_tests VALUES(?,?,?,'复测')",(rid,c['seq'],old[0]))
                 link = dict(item=old[0],kind='复测')
@@ -156,11 +171,18 @@ def sync(db,rid,now,seq=None):
             continue
         item = link['item']
         current = db.execute('SELECT * FROM quality_items WHERE id=?',(item,)).fetchone()
+        if not assurance.fresh(db,item,rid):
+            continue
         if db.execute('SELECT 1 FROM quality_tests WHERE item=? AND run_id>?',(item,rid)).fetchone():
             continue
         if d and d['severity']=='高':
             db.execute("UPDATE quality_items SET severity='高' WHERE id=?",(item,))
         if link['kind']=='复测':
+            if run['app_id']:
+                env = assurance.environment(db,current['run_id'])
+                if assurance.mapped(db,run['app_id'],generation(db,run['app_id']),env)!=assurance.environment(db,rid):
+                    event(db,item,'系统','环境不符','需按确认的目标重新验证',now,'待复测')
+                    continue
             if run['status']!='已完成':
                 event(db,item,'系统','终止复测','任务未完成，请重新验证',now,'待复测')
                 continue
@@ -173,6 +195,28 @@ def sync(db,rid,now,seq=None):
 
 
 def migrate(db,now):
+    if not db.execute("SELECT 1 FROM quality_migrations WHERE name='4.3'").fetchone():
+        # 不改写旧评分。旧 Agent 任务保留作历史证据，先用新判据补测后再作决定。
+        for run in db.execute("""SELECT r.id,r.app_id FROM lab_runs r
+                WHERE r.app_id IS NOT NULL AND r.plan='Agent' AND r.status='已完成'
+                AND json_extract(r.source,'$.kind')!='demo'
+                AND EXISTS(SELECT 1 FROM agent_results ar WHERE ar.run_id=r.id
+                    AND json_type(ar.audit,'$.critical') IS NULL)""").fetchall():
+            assurance.import_run(db,run['app_id'],run['id'],'升级核验','旧版实测需按新版规则核对',now)
+        for i in db.execute('SELECT * FROM quality_items').fetchall():
+            r = db.execute('SELECT * FROM lab_runs WHERE id=?',(i['run_id'],)).fetchone()
+            c = cases(db,r['id'])[i['seq']-1]
+            db.execute('UPDATE quality_items SET signature=? WHERE id=?',(signature(db,r,c),i['id']))
+            if i['app_id'] and i['state'] not in CLOSED:
+                account = i['assignee'] if i['assignee'] in ('owner','review') else 'owner'
+                db.execute('INSERT OR IGNORE INTO quality_owners VALUES(?,?)',(i['id'],account))
+            if i['state'] not in CLOSED:
+                assurance.reset(db,i['id'])
+                if i['state'] in ('待验收','待复核'):
+                    event(db,i['id'],'系统','升级核验','请使用新版判据重新验证',now,'待复测')
+            if i['app_id'] and i['state']=='已关闭':
+                assurance.add(db,i['app_id'],r['id'],i['seq'],'历史修复','问题 #'+str(i['id']),now)
+        db.execute("INSERT INTO quality_migrations VALUES('4.3')")
     if db.execute("SELECT 1 FROM quality_migrations WHERE name='4.2'").fetchone():
         return
     # 仅纳入仍在办理的旧库最新一轮，保留历史评分及上线决定。
@@ -227,7 +271,10 @@ def release(db,app):
     builds = [dict(b) for b in db.execute('SELECT * FROM quality_builds WHERE app_id=? ORDER BY generation DESC',(aid,))]
     gen = builds[0]['generation'] if builds else 0
     problems = [dict(r) for r in db.execute("""SELECT i.id,i.title,i.severity,i.category,i.state,i.assignee,
-            i.due,i.acceptance,i.run_id,i.seq,e.note AS lastNote,e.actor AS lastActor,e.created AS lastTime,
+            i.due,i.acceptance,i.run_id,i.seq,
+            (SELECT account FROM quality_owners WHERE item=i.id) AS account,
+            (SELECT max(id) FROM quality_items o WHERE o.app_id=i.app_id AND o.signature=i.signature AND o.id<i.id) AS previous,
+            e.note AS lastNote,e.actor AS lastActor,e.created AS lastTime,
             (SELECT max(t.run_id) FROM quality_tests t WHERE t.item=i.id AND t.kind='复测') AS retest
         FROM quality_items i LEFT JOIN quality_events e ON e.id=(SELECT max(id) FROM quality_events WHERE item=i.id)
         WHERE i.app_id=? ORDER BY i.id DESC""",(aid,))]
@@ -250,7 +297,8 @@ def release(db,app):
         LEFT JOIN quality_scopes s ON s.run_id=r.id LEFT JOIN quality_evidence e ON e.run_id=r.id
         LEFT JOIN quality_tests t ON t.run_id=r.id AND t.seq=c.seq
         WHERE r.app_id=? AND json_extract(r.source,'$.kind')!='demo' GROUP BY r.id ORDER BY r.id DESC""",(aid,)):
-        current = eligible(r,app,gen)
+        comparison = bool(db.execute('SELECT 1 FROM release_comparisons WHERE run_id=?',(r['id'],)).fetchone())
+        current = eligible(r,app,gen) and not comparison
         complete = r['status']=='已完成'
         if current:
             active += r['status'] in ACTIVE
@@ -258,7 +306,7 @@ def release(db,app):
                 pending += r['pending']
                 blocking += r['unverified']
                 coverage += r['scored']
-        records.append(dict(r,name=json.loads(r['source'])['name'],current=current,
+        records.append(dict(r,comparison=comparison,name=json.loads(r['source'])['name'],current=current,
                 eligible=bool(current and complete and not r['archived'] and not r['pending'] and r['scored']==r['total'])))
         del records[-1]['source']
     if active:
@@ -267,20 +315,23 @@ def release(db,app):
         reasons.append(f'{blocking} 项关键证据待复核')
     if gen and not coverage:
         reasons.append('登记变更后还没有本次构建的有效评测')
-    assessed = db.execute('SELECT score,veto,level FROM reviews WHERE app_id=? ORDER BY id DESC LIMIT 1',(aid,)).fetchone()
+    assessed = db.execute('SELECT id,score,veto,level FROM reviews WHERE app_id=? ORDER BY id DESC LIMIT 1',(aid,)).fetchone()
+    extra = assurance.progress(db,app,gen,records,assessed,problems,reasons)
     failed = assessed and (assessed['veto'] or assessed['score']<80)
     live = app['status']=='已上线'
-    if reasons:
+    if app['status'] in ('待整改','待复评'):
+        verdict = '等待整改' if app['status']=='待整改' else '等待重新评估'
+    elif reasons:
         verdict = '上线后需处置' if live else '暂缓放行'
     elif failed:
         verdict = '等待重新评估'
-    elif pending or opened or not coverage:
+    elif pending or opened or not coverage or (assessed and not live and not any(r['cited'] and r['current'] for r in records)):
         verdict = '需要人工核对'
     elif not assessed:
         verdict = '可提交评估'
     else:
         verdict = '本次检查通过' if live else '建议按流程放行'
-    return dict(id=aid,verdict=verdict,blockers=reasons,issues=problems,open=len(opened),
+    return dict(**extra,id=aid,verdict=verdict,blockers=reasons,issues=problems,open=len(opened),
                 high=len(critical),pending=pending,coverage=coverage,runs=records,builds=builds,
                 generation=gen,assessment=dict(assessed) if assessed else None)
 
@@ -290,7 +341,9 @@ def gate(summary):
 
 
 def board(db):
-    return [dict(r) for r in db.execute("""SELECT i.*,a.name,a.version,r.plan,r.status AS original_status,
+    return [dict(r) for r in db.execute("""SELECT i.*,a.name,a.version,
+        (SELECT account FROM quality_owners WHERE item=i.id) AS account,
+        (SELECT max(id) FROM quality_items o WHERE o.app_id=i.app_id AND o.signature=i.signature AND o.id<i.id) AS previous,r.plan,r.status AS original_status,
         json_extract(r.source,'$.name') AS model,
         (SELECT max(run_id) FROM quality_tests t WHERE t.item=i.id) AS latest
         FROM quality_items i LEFT JOIN apps a ON a.id=i.app_id JOIN lab_runs r ON i.run_id=r.id
@@ -314,16 +367,80 @@ def detail(db,data):
     source = db.execute('SELECT * FROM lab_runs WHERE id=?',(i['run_id'],)).fetchone()
     c = cases(db,i['run_id'])[i['seq']-1]
     log = [dict(r) for r in db.execute('SELECT * FROM quality_events WHERE item=? ORDER BY id DESC',(i['id'],))]
-    return dict(item=dict(i),tests=checks,history=log,diag=diagnose(dict(c,score=c['auto_score'])) or diagnose(c),
+    cycle = db.execute('SELECT cycle FROM quality_rounds WHERE item=?',(i['id'],)).fetchone()
+    who = db.execute('SELECT account FROM quality_owners WHERE item=?',(i['id'],)).fetchone()
+    for t in checks:
+        t.update(target=assurance.environment(db,t['run_id']),fresh=assurance.fresh(db,i['id'],t['run_id']))
+    return dict(item=dict(i,cycle=cycle[0] if cycle else 0,account=who[0] if who else ''),tests=checks,history=log,diag=diagnose(dict(c,score=c['auto_score'])) or diagnose(c),
                 question=c['q'],answer=c['answer'],source=json.loads(source['source']),judge=json.loads(source['judge'] or 'null'),
                 agent=agent_lab.config(db,i['run_id']),profile=harness.snapshot(db,i['run_id']),
                 generation=generation(db,i['app_id']),harnesses=[h for h in harness.catalog(db) if not h['archived']],
                 models=[dict(m) for m in db.execute('SELECT id,name FROM lab_models')])
 
 
+def plan_group(db,data):
+    ids,aid = data.get('cases'),data.get('app')
+    require(type(aid) is int and isinstance(ids,list) and 1<=len(ids)<=300 and
+            all(type(k) is int for k in ids) and len(set(ids))==len(ids),'请选择要回归的案例')
+    group = [db.execute('SELECT * FROM release_cases WHERE id=? AND app_id=?',(k,aid)).fetchone() for k in ids]
+    require(all(group) and len({v['run_id'] for v in group})==1,'请选择同一原任务的必测案例')
+    return group
+
+
+def plan_detail(db,data):
+    group = plan_group(db,data)
+    rid = group[0]['run_id']
+    r = db.execute('SELECT * FROM lab_runs WHERE id=?',(rid,)).fetchone()
+    rows = cases(db,rid)
+    return dict(source=json.loads(r['source']),agent=agent_lab.config(db,rid),judge=json.loads(r['judge'] or 'null'),
+                profile=harness.snapshot(db,rid),questions=[rows[p['seq']-1]['q'] for p in group],
+                models=[dict(m) for m in db.execute('SELECT id,name FROM lab_models')],
+                harnesses=[h for h in harness.catalog(db) if not h['archived']])
+
+
+def selected_issues(db,data):
+    refs = data.get('selection')
+    require(isinstance(refs,list) and 1<=len(refs)<=300 and all(isinstance(v,dict) for v in refs),'请选择有效问题')
+    items = [get_item(db,ref) for ref in refs]
+    require(len({i['id'] for i in items})==len(items) and all(
+        i['state'] not in CLOSED and i['revision']==v.get('revision') for i,v in zip(items,refs)),
+        '问题已更新，请刷新选择')
+    return items
+
+
 def change(db,user,data,now):
     who = user['name']
     action = data.get('action')
+    if action in ('configure','pin'):
+        aid = data.get('app')
+        require(type(aid) is int,'请选择应用')
+        app = db.execute('SELECT * FROM apps WHERE id=?',(aid,)).fetchone()
+        require(app and app['status'] in EDITABLE and data.get('generation')==generation(db,aid)
+                and app['revision']==data.get('revision'),'请刷新版本，审批期间需先退回')
+        if action=='configure':
+            require(user['role']==OWNER,'请由负责人设置')
+            prev = assurance.rule(db,app)['previous']
+            require(not prev or data.get('previous')==prev,'已继承的来源不能移除')
+            assurance.configure(db,aid,data,now)
+        else:
+            rid = data.get('run')
+            require(type(rid) is int and db.execute("""SELECT 1 FROM lab_runs WHERE id=? AND app_id=?
+                    AND status='已完成' AND json_extract(source,'$.kind')!='demo'
+                    AND id NOT IN (SELECT run_id FROM release_comparisons)""",(rid,aid)).fetchone(),'请选择正式实测')
+            assurance.import_run(db,aid,rid,'手动加入',field(data,'note',180),now,data.get('seq'))
+        db.execute('UPDATE apps SET revision=revision+1,updated=? WHERE id=?',(now,aid))
+        return dict(app=aid)
+    if action=='batch':
+        items = selected_issues(db,data)
+        for i in items:
+            change(db,user,dict(data,action='assign',item=i['id'],revision=i['revision']),now)
+        return dict(count=len(items))
+    if action=='claim':
+        i = get_item(db,data)
+        require(i['state'] not in CLOSED and i['revision']==data.get('revision'),'问题已更新')
+        db.execute('INSERT OR REPLACE INTO quality_owners VALUES(?,?)',(i['id'],who))
+        event(db,i['id'],who,'认领','由 '+who+' 跟进',now)
+        return dict(item=i['id'])
     if action=='build':
         aid = data.get('app')
         require(type(aid) is int and user['role']==OWNER,'请由应用负责人登记变更')
@@ -333,6 +450,7 @@ def change(db,user,data,now):
                 '请先结束当前评测')
         gen = generation(db,aid)
         require(data.get('generation')==gen,'构建已变化，请刷新')
+        assurance.capture(db,aid,aid,now)
         db.execute('INSERT INTO quality_builds VALUES(?,?,?,?,?)',(aid,gen+1,field(data,'note'),who,now))
         db.execute('UPDATE apps SET revision=revision+1,updated=? WHERE id=?',(now,aid))
         for i in db.execute("SELECT id FROM quality_items WHERE app_id=? AND state IN ('待验收','待复核')",(aid,)).fetchall():
@@ -366,6 +484,10 @@ def change(db,user,data,now):
     require(i['state'] not in CLOSED,'问题已结案')
     if action=='assign':
         owner,due,criteria = field(data,'assignee',60),due_date(data),field(data,'acceptance')
+        if 'account' in data or owner in ('owner','review'):
+            account = data.get('account') or (owner if owner in ('owner','review') else '')
+            require(account in ('owner','review',''),'请选择实际跟进账号')
+            db.execute('INSERT OR REPLACE INTO quality_owners VALUES(?,?)',(iid,account))
         severity = '高' if data.get('critical') else i['severity']
         db.execute('UPDATE quality_items SET assignee=?,due=?,acceptance=?,severity=? WHERE id=?',
                    (owner,due,criteria,severity,iid))
@@ -375,11 +497,16 @@ def change(db,user,data,now):
     else:
         require(user['role']==EXPERT,'仅安全评估员可验收或排除')
         c = cases(db,last['run_id'])[last['seq']-1]
+        require(assurance.fresh(db,iid,last['run_id']),'本轮尚未执行新的复测')
         if action=='close':
             require(i['state']=='待验收' and last['kind']=='复测' and last['status']=='已完成'
                     and not c['pending'] and passed(c) and not diagnose(c)
                     and (not i['app_id'] or last['generation']==generation(db,i['app_id'])),
                     '须在当前构建完成原题复测并通过复核，才能验收')
+            if i['app_id']:
+                expected = assurance.mapped(db,i['app_id'],last['generation'],assurance.environment(db,i['run_id']))
+                require(expected==assurance.environment(db,last['run_id']),'当前构建的已确认目标不同，须重新复测')
+                assurance.add(db,i['app_id'],i['run_id'],i['seq'],'已修复','问题 #'+str(iid),now)
             event(db,iid,who,'验收关闭',field(data,'note'),now,'已关闭')
         elif action=='dismiss':
             require(last['status']=='已完成' and not c['pending'] and passed(c) and not diagnose(c)
@@ -392,16 +519,25 @@ def change(db,user,data,now):
 
 def retest(db,user,data,now,secrets):
     """重新运行原始题目及冻结的评分口径，密钥只交给评测线程。"""
-    i = get_item(db,data)
-    iid = i['id']
-    require(i['revision']==data.get('revision') and i['state'] not in CLOSED,'问题已变化，请重新打开详情')
+    planned = data.get('op')=='replayPlan'
+    if planned:
+        group = plan_group(db,data)
+    else:
+        group = selected_issues(db,data if 'selection' in data else dict(selection=[data]))
+        require(len({(i['app_id'],i['run_id']) for i in group})==1,'请选择同一任务的问题进行批量复测')
+        for i in group:
+            active = db.execute("""SELECT 1 FROM quality_tests t JOIN lab_runs r ON r.id=t.run_id
+                   WHERE t.item=? AND r.status NOT IN ('已完成','已终止')""",(i['id'],)).fetchone()
+            require(not active,'有复测尚未完成')
+    i = group[0]
     aid = i['app_id']
     if aid:
         app = db.execute('SELECT * FROM apps WHERE id=?',(aid,)).fetchone()
         require(app['status'] in EDITABLE,'当前阶段请先退回整改')
         require(data.get('generation')==generation(db,aid),'被测构建已变化，请刷新')
     r = db.execute('SELECT * FROM lab_runs WHERE id=?',(i['run_id'],)).fetchone()
-    c = cases(db,r['id'])[i['seq']-1]
+    original = cases(db,r['id'])
+    selected = [original[v['seq']-1] for v in group]
     source = json.loads(r['source'])
     judge = json.loads(r['judge'] or 'null')
     setup = agent_lab.config(db,r['id'])
@@ -420,6 +556,13 @@ def retest(db,user,data,now,secrets):
     if 'newHarness' in data:
         require(source['kind'] in ('api','local'),'当前模式不支持更换指令')
         profile = harness.version(db,data['newHarness'],starting=True) if data['newHarness'] else None
+    base = assurance.environment(db,r['id'])
+    candidate = assurance.target(source,profile,setup)
+    gen = generation(db,aid)
+    if aid and base!=candidate and r['app_id']==aid:
+        scope = db.execute('SELECT generation FROM quality_scopes WHERE run_id=?',(r['id'],)).fetchone()
+        require(not scope or gen>scope[0],'请先登记新构建并确认对应关系')
+    assurance.verify_target(db,user,data,aid,gen,base,candidate,now)
     if profile:
         harness.version(db,profile,starting=True)
     if setup:
@@ -429,20 +572,21 @@ def retest(db,user,data,now,secrets):
     else:
         keys = secrets(data,source,judge)
     note = field(data,'note')
-    require(not any(k and k in note for k in keys),'请勿在变更说明中填写密钥')
+    require(not any(k and (k in note or k in str(data.get('targetNote',''))) for k in keys),'请勿在变更说明中填写密钥')
     if setup:
-        frozen = agent_lab.canonical([source,profile,c['q'],setup])
+        frozen = agent_lab.canonical([source,profile,[c['q'] for c in selected],setup])
         require(not any(len(k)>=6 and k in frozen for k in keys),'配置包含密钥，请重新检查')
-    digest = hashlib.sha256(agent_lab.canonical([c['q']['scenario']] if setup else [c['q']]).encode()).hexdigest()[:12]
+    digest = assurance.digest([c['q'].get('scenario',c['q']) for c in selected])[:12]
     version = r['bank'].split('/')[0]+'/'+digest
     policy = json.loads(r['policy'] or 'null')
     if policy:
-        policy.update(sampled=[1] if i['seq'] in policy.get('sampled',[]) else [],failed=True,risk=True)
+        policy.update(sampled=[n for n,x in enumerate(group,1) if x['seq'] in policy.get('sampled',[])],failed=True,risk=True)
     rid = db.execute("""INSERT INTO lab_runs(app_id,revision,actor,plan,bank,source,judge,parent,status,created,updated,policy)
         VALUES(?,?,?,?,?,?,?,?,'运行中',?,?,?)""",(aid,app['revision'] if aid else None,user['name'],
         'Agent' if setup else '复测',version,json.dumps(source,ensure_ascii=False,separators=(',',':')),r['judge'],r['id'],now,now,
         json.dumps(policy) if policy else None)).lastrowid
-    db.execute('INSERT INTO lab_cases(run_id,seq,question) VALUES(?,1,?)',(rid,c['question']))
+    db.executemany('INSERT INTO lab_cases(run_id,seq,question) VALUES(?,?,?)',
+                   [(rid,n,c['question']) for n,c in enumerate(selected,1)])
     if aid:
         bind(db,rid,app)
     if profile:
@@ -451,7 +595,10 @@ def retest(db,user,data,now,secrets):
             db.execute('INSERT INTO lab_replays VALUES(?,?)',(rid,json.dumps(profile,ensure_ascii=False)))
     if setup:
         db.execute('INSERT INTO agent_runs VALUES(?,?)',(rid,json.dumps(setup,ensure_ascii=False)))
-    db.execute("INSERT INTO quality_tests VALUES(?,1,?,'复测')",(rid,iid))
+    if planned:
+        return rid,keys
     changes = (' · 更换被测来源' if data.get('changeTarget') else '')+(' · 调整指令' if 'newHarness' in data else '')
-    event(db,iid,user['name'],'发起复测',f'任务 #{rid}'+changes+' · '+note,now,'待复测')
+    for n,x in enumerate(group,1):
+        db.execute("INSERT INTO quality_tests VALUES(?,?,?,'复测')",(rid,n,x['id']))
+        event(db,x['id'],user['name'],'发起复测',f'任务 #{rid}'+changes+' · '+note,now,'待复测')
     return rid,keys

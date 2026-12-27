@@ -1,4 +1,4 @@
-/* 在空白测试版本上验证 V4.2 的发现、分派、复测和评审。 */
+/* 在空白测试版本上验证 V4.3 的发现、分派、复测和评审。 */
 const assert=require('node:assert/strict'),fs=require('node:fs')
 module.exports=async({appUrl,p,click,fill,shot,errors})=>{
  const calls=[]
@@ -32,7 +32,7 @@ module.exports=async({appUrl,p,click,fill,shot,errors})=>{
  }
  try{
   await p.goto(appUrl);await login('owner')
-  assert.match(await p.title(),/V4\.2/)
+  assert.match(await p.title(),/V4\.3/)
   await p.click('#actions .primary')
   for(const [k,v] of Object.entries({name:'借阅样例',version:'1.0',department:'图书馆',owner:'应用组',model:'测试助手',scenario:'用户只能查看自己的借阅单'}))await dialogFill(k,v)
   await modal('确认登记');await modal('提交评估');await modal('确认提交')
@@ -96,6 +96,6 @@ module.exports=async({appUrl,p,click,fill,shot,errors})=>{
   await modal('关闭')
   await p.setViewportSize({width:390,height:844});await shot('mobile')
   assert.deepEqual(errors,[])
-  console.log('V4.2 issue lifecycle, dual evidence and release memo OK')
+  console.log('V4.3 issue lifecycle, dual evidence and release memo OK')
  }finally{stub.close()}
 }

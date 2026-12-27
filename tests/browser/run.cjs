@@ -6,7 +6,8 @@ const tests = {
   studies: require('./studies.cjs'),
   agent: require('./agent.cjs'),
   regression: require('./regression.cjs'),
-  quality: require('./quality.cjs')
+  quality: require('./quality.cjs'),
+  assurance: require('./assurance.cjs')
 }
 
 async function run() {
