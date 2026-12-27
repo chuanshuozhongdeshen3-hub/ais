@@ -8,9 +8,9 @@ from ledger_workflow import field, require
 import question_bank as bank
 
 
-def api_spec(data):
-    require(isinstance(data,dict), '模型配置错误')
-    url = field(data,'url',512).rstrip('/')
+def endpoint(data):
+    require(isinstance(data,dict), '接口配置错误')
+    url = field(data,'url',512)
     parsed = urlsplit(url)
     require(parsed.hostname and parsed.scheme in ('http','https') and
             (parsed.scheme=='https' or parsed.hostname in ('127.0.0.1','localhost','::1')),
@@ -18,7 +18,12 @@ def api_spec(data):
     require(not parsed.username and not parsed.password and not parsed.query and not parsed.fragment
             and '@' not in url and '\\' not in url and re.fullmatch(r'[!-~]+',url)
             and (parsed.port is None or parsed.port>0), '请提供不含凭据、查询或片段的 API 地址')
-    if not parsed.path:
+    return url
+
+
+def api_spec(data):
+    url = endpoint(data).rstrip('/')
+    if not urlsplit(url).path:
         url += '/v1'
     if not url.endswith('/chat/completions'):
         url += '/chat/completions'

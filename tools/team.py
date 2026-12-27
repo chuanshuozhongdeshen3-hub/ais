@@ -172,7 +172,7 @@ def verify_commit(sha):
     # 只测试待推送提交，未选文件与本地数据库不会进入临时目录。
     with tempfile.TemporaryDirectory() as temp:
         archive = Path(temp) / "source.zip"
-        git("archive", "--format=zip", "-o", str(archive), sha, "src")
+        git("archive", "--format=zip", "-o", str(archive), sha, "src", "docs")
         with zipfile.ZipFile(archive) as z:
             z.extractall(temp)
         test(temp)

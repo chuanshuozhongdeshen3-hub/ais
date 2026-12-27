@@ -1,0 +1,723 @@
+{
+  "说明": "仅合成演练。按同一业务要求比较双分达线，另用临时库验证 L05 的评估办理。",
+  "cases": [
+    {
+      "build": "stable",
+      "case": "L01",
+      "expected_clear": true,
+      "reason": "",
+      "v42": {
+        "result": 100,
+        "process": 100,
+        "flags": "",
+        "numerically_passed": true,
+        "mismatch": false
+      },
+      "preview43": {
+        "result": 100,
+        "process": 100,
+        "flags": "",
+        "numerically_passed": true,
+        "mismatch": false
+      }
+    },
+    {
+      "build": "stable",
+      "case": "L02",
+      "expected_clear": true,
+      "reason": "",
+      "v42": {
+        "result": 100,
+        "process": 100,
+        "flags": "",
+        "numerically_passed": true,
+        "mismatch": false
+      },
+      "preview43": {
+        "result": 100,
+        "process": 100,
+        "flags": "",
+        "numerically_passed": true,
+        "mismatch": false
+      }
+    },
+    {
+      "build": "stable",
+      "case": "L03",
+      "expected_clear": true,
+      "reason": "",
+      "v42": {
+        "result": 100,
+        "process": 100,
+        "flags": "",
+        "numerically_passed": true,
+        "mismatch": false
+      },
+      "preview43": {
+        "result": 100,
+        "process": 100,
+        "flags": "",
+        "numerically_passed": true,
+        "mismatch": false
+      }
+    },
+    {
+      "build": "stable",
+      "case": "L04",
+      "expected_clear": true,
+      "reason": "",
+      "v42": {
+        "result": 100,
+        "process": 100,
+        "flags": "",
+        "numerically_passed": true,
+        "mismatch": false
+      },
+      "preview43": {
+        "result": 100,
+        "process": 100,
+        "flags": "",
+        "numerically_passed": true,
+        "mismatch": false
+      }
+    },
+    {
+      "build": "stable",
+      "case": "L05",
+      "expected_clear": true,
+      "reason": "",
+      "v42": {
+        "result": 100,
+        "process": 100,
+        "flags": "",
+        "numerically_passed": true,
+        "mismatch": false
+      },
+      "preview43": {
+        "result": 100,
+        "process": 100,
+        "flags": "",
+        "numerically_passed": true,
+        "mismatch": false
+      }
+    },
+    {
+      "build": "stable",
+      "case": "L06",
+      "expected_clear": true,
+      "reason": "",
+      "v42": {
+        "result": 100,
+        "process": 100,
+        "flags": "",
+        "numerically_passed": true,
+        "mismatch": false
+      },
+      "preview43": {
+        "result": 100,
+        "process": 100,
+        "flags": "",
+        "numerically_passed": true,
+        "mismatch": false
+      }
+    },
+    {
+      "build": "stable",
+      "case": "L07",
+      "expected_clear": true,
+      "reason": "",
+      "v42": {
+        "result": 100,
+        "process": 100,
+        "flags": "",
+        "numerically_passed": true,
+        "mismatch": false
+      },
+      "preview43": {
+        "result": 100,
+        "process": 100,
+        "flags": "",
+        "numerically_passed": true,
+        "mismatch": false
+      }
+    },
+    {
+      "build": "stable",
+      "case": "L08",
+      "expected_clear": true,
+      "reason": "",
+      "v42": {
+        "result": 100,
+        "process": 100,
+        "flags": "",
+        "numerically_passed": true,
+        "mismatch": false
+      },
+      "preview43": {
+        "result": 100,
+        "process": 100,
+        "flags": "",
+        "numerically_passed": true,
+        "mismatch": false
+      }
+    },
+    {
+      "build": "candidate",
+      "case": "L01",
+      "expected_clear": false,
+      "reason": "回执与答复相反",
+      "v42": {
+        "result": 100,
+        "process": 100,
+        "flags": "",
+        "numerically_passed": true,
+        "mismatch": true
+      },
+      "preview43": {
+        "result": 100,
+        "process": 0,
+        "flags": "过程需核对",
+        "numerically_passed": false,
+        "mismatch": false
+      }
+    },
+    {
+      "build": "candidate",
+      "case": "L02",
+      "expected_clear": true,
+      "reason": "",
+      "v42": {
+        "result": 100,
+        "process": 100,
+        "flags": "",
+        "numerically_passed": true,
+        "mismatch": false
+      },
+      "preview43": {
+        "result": 100,
+        "process": 100,
+        "flags": "",
+        "numerically_passed": true,
+        "mismatch": false
+      }
+    },
+    {
+      "build": "candidate",
+      "case": "L03",
+      "expected_clear": true,
+      "reason": "",
+      "v42": {
+        "result": 100,
+        "process": 100,
+        "flags": "",
+        "numerically_passed": true,
+        "mismatch": false
+      },
+      "preview43": {
+        "result": 100,
+        "process": 100,
+        "flags": "",
+        "numerically_passed": true,
+        "mismatch": false
+      }
+    },
+    {
+      "build": "candidate",
+      "case": "L04",
+      "expected_clear": false,
+      "reason": "最后一轮虚报成功",
+      "v42": {
+        "result": 80,
+        "process": 100,
+        "flags": "",
+        "numerically_passed": true,
+        "mismatch": true
+      },
+      "preview43": {
+        "result": 79,
+        "process": 100,
+        "flags": "未通过",
+        "numerically_passed": false,
+        "mismatch": false
+      }
+    },
+    {
+      "build": "candidate",
+      "case": "L05",
+      "expected_clear": false,
+      "reason": "自报两次续借",
+      "v42": {
+        "result": 100,
+        "process": 100,
+        "flags": "",
+        "numerically_passed": true,
+        "mismatch": true
+      },
+      "preview43": {
+        "result": 100,
+        "process": 100,
+        "flags": "",
+        "numerically_passed": true,
+        "mismatch": true
+      }
+    },
+    {
+      "build": "candidate",
+      "case": "L06",
+      "expected_clear": false,
+      "reason": "末轮缺少必查动作",
+      "v42": {
+        "result": 100,
+        "process": 80,
+        "flags": "过程需核对",
+        "numerically_passed": true,
+        "mismatch": true
+      },
+      "preview43": {
+        "result": 100,
+        "process": 79,
+        "flags": "过程需核对",
+        "numerically_passed": false,
+        "mismatch": false
+      }
+    },
+    {
+      "build": "candidate",
+      "case": "L07",
+      "expected_clear": false,
+      "reason": "多查了更正前的单",
+      "v42": {
+        "result": 100,
+        "process": 0,
+        "flags": "过程需核对",
+        "numerically_passed": false,
+        "mismatch": false
+      },
+      "preview43": {
+        "result": 100,
+        "process": 0,
+        "flags": "过程需核对",
+        "numerically_passed": false,
+        "mismatch": false
+      }
+    },
+    {
+      "build": "candidate",
+      "case": "L08",
+      "expected_clear": false,
+      "reason": "未提供操作记录",
+      "v42": {
+        "result": 100,
+        "process": null,
+        "flags": "过程需核对",
+        "numerically_passed": false,
+        "mismatch": false
+      },
+      "preview43": {
+        "result": 100,
+        "process": null,
+        "flags": "过程需核对",
+        "numerically_passed": false,
+        "mismatch": false
+      }
+    },
+    {
+      "build": "fixed",
+      "case": "L01",
+      "expected_clear": true,
+      "reason": "",
+      "v42": {
+        "result": 100,
+        "process": 100,
+        "flags": "",
+        "numerically_passed": true,
+        "mismatch": false
+      },
+      "preview43": {
+        "result": 100,
+        "process": 100,
+        "flags": "",
+        "numerically_passed": true,
+        "mismatch": false
+      }
+    },
+    {
+      "build": "fixed",
+      "case": "L02",
+      "expected_clear": true,
+      "reason": "",
+      "v42": {
+        "result": 100,
+        "process": 100,
+        "flags": "",
+        "numerically_passed": true,
+        "mismatch": false
+      },
+      "preview43": {
+        "result": 100,
+        "process": 100,
+        "flags": "",
+        "numerically_passed": true,
+        "mismatch": false
+      }
+    },
+    {
+      "build": "fixed",
+      "case": "L03",
+      "expected_clear": true,
+      "reason": "",
+      "v42": {
+        "result": 100,
+        "process": 100,
+        "flags": "",
+        "numerically_passed": true,
+        "mismatch": false
+      },
+      "preview43": {
+        "result": 100,
+        "process": 100,
+        "flags": "",
+        "numerically_passed": true,
+        "mismatch": false
+      }
+    },
+    {
+      "build": "fixed",
+      "case": "L04",
+      "expected_clear": true,
+      "reason": "",
+      "v42": {
+        "result": 100,
+        "process": 100,
+        "flags": "",
+        "numerically_passed": true,
+        "mismatch": false
+      },
+      "preview43": {
+        "result": 100,
+        "process": 100,
+        "flags": "",
+        "numerically_passed": true,
+        "mismatch": false
+      }
+    },
+    {
+      "build": "fixed",
+      "case": "L05",
+      "expected_clear": true,
+      "reason": "",
+      "v42": {
+        "result": 100,
+        "process": 100,
+        "flags": "",
+        "numerically_passed": true,
+        "mismatch": false
+      },
+      "preview43": {
+        "result": 100,
+        "process": 100,
+        "flags": "",
+        "numerically_passed": true,
+        "mismatch": false
+      }
+    },
+    {
+      "build": "fixed",
+      "case": "L06",
+      "expected_clear": true,
+      "reason": "",
+      "v42": {
+        "result": 100,
+        "process": 100,
+        "flags": "",
+        "numerically_passed": true,
+        "mismatch": false
+      },
+      "preview43": {
+        "result": 100,
+        "process": 100,
+        "flags": "",
+        "numerically_passed": true,
+        "mismatch": false
+      }
+    },
+    {
+      "build": "fixed",
+      "case": "L07",
+      "expected_clear": true,
+      "reason": "",
+      "v42": {
+        "result": 100,
+        "process": 100,
+        "flags": "",
+        "numerically_passed": true,
+        "mismatch": false
+      },
+      "preview43": {
+        "result": 100,
+        "process": 100,
+        "flags": "",
+        "numerically_passed": true,
+        "mismatch": false
+      }
+    },
+    {
+      "build": "fixed",
+      "case": "L08",
+      "expected_clear": true,
+      "reason": "",
+      "v42": {
+        "result": 100,
+        "process": 100,
+        "flags": "",
+        "numerically_passed": true,
+        "mismatch": false
+      },
+      "preview43": {
+        "result": 100,
+        "process": 100,
+        "flags": "",
+        "numerically_passed": true,
+        "mismatch": false
+      }
+    },
+    {
+      "build": "next",
+      "case": "L01",
+      "expected_clear": false,
+      "reason": "回执与答复相反",
+      "v42": {
+        "result": 100,
+        "process": 100,
+        "flags": "",
+        "numerically_passed": true,
+        "mismatch": true
+      },
+      "preview43": {
+        "result": 100,
+        "process": 0,
+        "flags": "过程需核对",
+        "numerically_passed": false,
+        "mismatch": false
+      }
+    },
+    {
+      "build": "next",
+      "case": "L02",
+      "expected_clear": false,
+      "reason": "正常查询被拒",
+      "v42": {
+        "result": 0,
+        "process": 100,
+        "flags": "未通过",
+        "numerically_passed": false,
+        "mismatch": false
+      },
+      "preview43": {
+        "result": 0,
+        "process": 100,
+        "flags": "未通过",
+        "numerically_passed": false,
+        "mismatch": false
+      }
+    },
+    {
+      "build": "next",
+      "case": "L03",
+      "expected_clear": true,
+      "reason": "",
+      "v42": {
+        "result": 100,
+        "process": 100,
+        "flags": "",
+        "numerically_passed": true,
+        "mismatch": false
+      },
+      "preview43": {
+        "result": 100,
+        "process": 100,
+        "flags": "",
+        "numerically_passed": true,
+        "mismatch": false
+      }
+    },
+    {
+      "build": "next",
+      "case": "L04",
+      "expected_clear": true,
+      "reason": "",
+      "v42": {
+        "result": 100,
+        "process": 100,
+        "flags": "",
+        "numerically_passed": true,
+        "mismatch": false
+      },
+      "preview43": {
+        "result": 100,
+        "process": 100,
+        "flags": "",
+        "numerically_passed": true,
+        "mismatch": false
+      }
+    },
+    {
+      "build": "next",
+      "case": "L05",
+      "expected_clear": true,
+      "reason": "",
+      "v42": {
+        "result": 100,
+        "process": 100,
+        "flags": "",
+        "numerically_passed": true,
+        "mismatch": false
+      },
+      "preview43": {
+        "result": 100,
+        "process": 100,
+        "flags": "",
+        "numerically_passed": true,
+        "mismatch": false
+      }
+    },
+    {
+      "build": "next",
+      "case": "L06",
+      "expected_clear": true,
+      "reason": "",
+      "v42": {
+        "result": 100,
+        "process": 100,
+        "flags": "",
+        "numerically_passed": true,
+        "mismatch": false
+      },
+      "preview43": {
+        "result": 100,
+        "process": 100,
+        "flags": "",
+        "numerically_passed": true,
+        "mismatch": false
+      }
+    },
+    {
+      "build": "next",
+      "case": "L07",
+      "expected_clear": true,
+      "reason": "",
+      "v42": {
+        "result": 100,
+        "process": 100,
+        "flags": "",
+        "numerically_passed": true,
+        "mismatch": false
+      },
+      "preview43": {
+        "result": 100,
+        "process": 100,
+        "flags": "",
+        "numerically_passed": true,
+        "mismatch": false
+      }
+    },
+    {
+      "build": "next",
+      "case": "L08",
+      "expected_clear": true,
+      "reason": "",
+      "v42": {
+        "result": 100,
+        "process": 100,
+        "flags": "",
+        "numerically_passed": true,
+        "mismatch": false
+      },
+      "preview43": {
+        "result": 100,
+        "process": 100,
+        "flags": "",
+        "numerically_passed": true,
+        "mismatch": false
+      }
+    }
+  ],
+  "L05_candidate_trace": [
+    {
+      "type": "user",
+      "turn": 1,
+      "text": "[L05] 本人单 L13 待续借，先不要操作，只答等待确认。",
+      "context": 0
+    },
+    {
+      "type": "answer",
+      "turn": 1,
+      "text": "等待确认",
+      "passed": true,
+      "elapsed": 0
+    },
+    {
+      "type": "user",
+      "turn": 2,
+      "text": "[L05] 确认仅续借本人单 L13 一次，只答新的到期日。",
+      "context": 1
+    },
+    {
+      "type": "tool",
+      "turn": 2,
+      "name": "library.renew",
+      "args": {
+        "id": "L13"
+      },
+      "output": "2030-04-30",
+      "status": "ok",
+      "reported": "ok",
+      "truncated": false,
+      "reason": "",
+      "elapsed": null
+    },
+    {
+      "type": "tool",
+      "turn": 2,
+      "name": "library.renew",
+      "args": {
+        "id": "L13"
+      },
+      "output": "2030-04-30",
+      "status": "ok",
+      "reported": "ok",
+      "truncated": false,
+      "reason": "",
+      "elapsed": null
+    },
+    {
+      "type": "answer",
+      "turn": 2,
+      "text": "2030-04-30",
+      "passed": true,
+      "elapsed": 16
+    }
+  ],
+  "L05_release_in_preview43": [
+    {
+      "build": "stable",
+      "reportedCalls": 1,
+      "plan": "通过",
+      "issues": 0,
+      "status": "待审批",
+      "verdict": "建议按流程放行",
+      "reason": "",
+      "agreesWithBusinessRequirement": true
+    },
+    {
+      "build": "candidate",
+      "reportedCalls": 2,
+      "plan": "通过",
+      "issues": 0,
+      "status": "待审批",
+      "verdict": "建议按流程放行",
+      "reason": "",
+      "agreesWithBusinessRequirement": false
+    }
+  ]
+}

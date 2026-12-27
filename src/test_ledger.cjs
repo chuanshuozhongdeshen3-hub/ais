@@ -71,3 +71,24 @@ test('预览读取配置门槛，保留小数，拒绝缺项', () => {
 test('百分比区分无数据与零通过，保留一位小数', () => {
   assert.deepEqual([[0,0],[0,1],[6,9],[1,1]].map(pair=>Ledger.percentage(...pair)),['—','0.0%','66.7%','100.0%'])
 })
+
+test('上线后问题分派进入待办，台账并列当前风险和历史评分', () => {
+  const index=Ledger.build({today:'2026-12-27', user:{name:'owner',role:'应用负责人'},rules:{},
+    reviews:[{app_id:1,id:1,score:90,level:'低风险',scores:'[]'}],issues:[],events:[],materials:[],filings:[],
+    apps:[{id:1,name:'业务版',version:'1',department:'借阅',status:'已上线',release:{open:1,high:1,
+      verdict:'上线后需处置',issues:[{state:'待整改',account:'owner',due:'2026-12-25'}]}}]})
+  const rows=Ledger.select(index,{page:3,status:'我的待办'})
+  assert.equal(rows.length,1)
+  assert.equal(rows[0].overdue,true)
+  assert.match(Ledger.csv(rows,false,[]),/低风险.*已上线.*上线后需处置.*owner/)
+})
+
+test('审批后可以撤回批准，不会占用正常备案待办', () => {
+  const base={today:'2026-12-27',reviews:[],issues:[],events:[],materials:[],filings:[],
+    rules:{'备案':['备案专员',['待备案']],'撤回批准':['审批负责人',['待备案']]},
+    apps:[{id:1,name:'样例',version:'1',department:'借阅',status:'待备案'}]}
+  const entry=role=>Ledger.build({...base,user:{role}}).entries.get(1)
+  assert.deepEqual(entry('审批负责人').actions,['备案','撤回批准'])
+  assert.deepEqual(entry('审批负责人').mine,[])
+  assert.deepEqual(entry('备案专员').mine,['备案'])
+})

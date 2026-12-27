@@ -1,0 +1,5 @@
+ZIP CRC, file list, executable, 10 guides, 4 login instructions OK 3a908edc0c56643cef6adc3c6a718efe3e1b5eb42c9dad4377a8bd5c29d9ef2b
+model AI Ledger | http://127.0.0.1:11266/ | Ctrl+C to stop
+{'status': '已完成', 'total': 6, 'answered': 6, 'calls': 5, 'both_passed': 3, 'errors': 0, 'error': ''}
+model passed + 10 static files identical
+ALL REQUESTED TESTS PASSED

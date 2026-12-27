@@ -25,9 +25,14 @@ const Ledger = (() => {
       const issue = issues.get(app.id)?.[0]
       const filing = filings.get(app.id)
       const timeline = events.get(app.id) || []
-      const actions = Object.keys(data.rules).filter(k => data.rules[k][1].includes(app.status))
-      const mine = actions.filter(k => data.rules[k][0] === data.user.role)
-      const overdue = Boolean(issue && !issue.closed && !issue.reply && issue.due < data.today)
+      const late = ['待备案','办理中','待上线'].includes(app.status)
+      const actions = Object.keys(data.rules).filter(k => data.rules[k][1].includes(app.status) &&
+        (!late || (app.release?.blockers?.length ? k === '退回' : k !== '退回')))
+      const mine = actions.filter(k => k !== '撤回批准' && data.rules[k][0] === data.user.role)
+      const pending = (app.release?.issues||[]).filter(i=>!['已关闭','已排除'].includes(i.state))
+      if(pending.some(i=>(i.account||i.assignee)===data.user.name||
+           (i.state==='待验收'&&data.user.role==='安全评估员')))mine.push('处理问题')
+      const overdue = pending.some(i=>i.due<data.today)||Boolean(issue && !issue.closed && !issue.reply && issue.due < data.today)
       const approvedOrReturned = timeline.some(e => e.action === '批准' || e.action === '退回')
       const code = 'AI-' + String(app.id).padStart(4, '0')
       const keywords = [app.name, code, app.department, app.owner, app.model, app.version, filing?.number]
@@ -55,7 +60,7 @@ const Ledger = (() => {
   function inPage(row, page) {
     switch (page) {
       case 2: return row.review || row.app.status === '待评估'
-      case 3: return row.issue
+      case 3: return row.issue||row.app.release?.open
       case 4: return row.app.status === '待审批' || row.approvedOrReturned
       case 5: return row.filing || row.app.status === '待备案'
       case 6: return row.review
@@ -84,11 +89,12 @@ const Ledger = (() => {
     const header = log
       ? ['应用','版本','执行岗位','账号','操作','结果','时间','说明','附件']
       : ['应用','版本','部门','负责人','使用模型','应用场景','评分','风险','当前状态','最近整改期限',
-         '备案结果','备案编号','材料索引','最近更新',...dims]
+         '备案结果','备案编号','材料索引','最近更新','当前建议','未结问题','当前高风险','必测未通过','跟进账号',...dims]
     const values = rows.map(({app:a, review:r, issue:i, filing:f, event:e, file}) => log
       ? [a.name,a.version,e.role,e.actor || '样例或旧版',e.action,e.target,e.created,e.note,file?.name]
       : [a.name,a.version,a.department,a.owner,a.model,a.scenario,r?.score,r?.level,a.status,i?.due,
-         f?.kind,f?.number,f?.material,a.updated,...(r ? JSON.parse(r.scores) : Array(dims.length).fill(''))])
+         f?.kind,f?.number,f?.material,a.updated,a.release?.verdict,a.release?.open,a.release?.high,a.release?.missing,
+         [...new Set((a.release?.issues||[]).filter(i=>!['已关闭','已排除'].includes(i.state)).map(i=>i.account||i.assignee))].join('、'),...(r ? JSON.parse(r.scores) : Array(dims.length).fill(''))])
     function cell(value) {
       let text = String(value ?? '')
       if (/^\s*[=+\-@]/.test(text)) text = "'" + text

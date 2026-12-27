@@ -34,7 +34,7 @@ def seed(db):
         step('提交')
         if target=='待评估': continue
         note={2:'补充宣传内容复核记录',4:'明确原件保存期限',8:'补齐个人信息授权记录'}.get(i,'已核对数据清单与人工复核记录')
-        step('评估',scores=[s+4,s-4,s-1,s,s,s],veto=False,note=note,due=str(start.date()+dt.timedelta(days=7)))
+        step('评估',scores=[s+4,s-4,s-1,s,s,s],veto=False,note=note,material=f'演示评估材料 {i+1}',due=str(start.date()+dt.timedelta(days=7)))
         if target=='待整改': continue
         if target=='待复评':
             step('整改',note='已附保存期限说明，见材料 A-05')

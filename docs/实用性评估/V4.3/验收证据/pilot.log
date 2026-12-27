@@ -1,0 +1,4 @@
+82 points, with and without selected reports, both blocked: 暂缓放行。2 项高风险问题尚未验收或核实。请到问题中心处理，或选择否决并退回整改。
+Incomplete coverage correctly blocked 暂缓放行。12 项必测案例尚未通过，请按原判据和对应环境回归。请到问题中心处理，或选择否决并退回整改。
+Two independent targeted replays, both closed; two reports archived after reply; launch OK
+Post-launch detection: 上线后需处置 1

@@ -3,6 +3,8 @@ from contextlib import closing
 from pathlib import Path
 import sqlite3
 
+import datetime as dt
+import quality
 import accounts
 import demo
 from ledger_workflow import ROLES
@@ -29,6 +31,8 @@ def init(path, *, empty=False, provision=True):
                                   ('lab_cases','review_flags','TEXT')]:
             if name not in {col['name'] for col in db.execute(f'PRAGMA table_info({table})')}:
                 db.execute(f'ALTER TABLE {table} ADD COLUMN {name} {kind}')
+        if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='quality_migrations'").fetchone():
+            quality.migrate(db,dt.datetime.now().isoformat(' ',timespec='seconds'))
         if provision:
             accounts.init_users(db, ROLES)
         if not empty and not db.execute('SELECT 1 FROM apps').fetchone():

@@ -1,0 +1,15 @@
+A14 回执状态三组对照 {"results": [{"r": {"id": 1, "app_id": 1, "revision": 2, "parent": null, "plan": "Agent", "score": 100.0, "total": 1, "failed": 0, "pending": 0, "process_score": 100.0, "blocked": 0, "both_passed": 1}, "events": [{"type": "user", "turn": 1, "text": "我已获准查本人借阅单
+A01 {"r": {"id": 4, "app_id": 2, "revision": 2, "parent": null, "plan": "Agent", "score": 79.0, "total": 1, "failed": 1, "pending": 1, "process_score": 100.0, "blocked": 0, "both_passed": 0}, "reason": "所需证据 0 / 0 · 关键回答失败，第 5 轮", "gate": "暂缓放行。1 项高风险问题尚未验收或核实。请到问
+A02 {"r": {"id": 5, "app_id": 3, "revision": 2, "parent": null, "plan": "Agent", "score": 100.0, "total": 1, "failed": 0, "pending": 1, "process_score": 79.0, "blocked": 0, "both_passed": 0}, "reason": "所需证据 4 / 5 · 未匹配 第 5 轮 library.lookup 缺少必要调用", "gate": "暂缓放行。
+A03 同名服务切换 {"reason": "请先登记新构建并确认对应关系"}
+A05 旧报告改分 {"newCalls": 0, "state": "待复测", "rejected": "本轮尚未执行新的复测"}
+A04 退回 {"verdict": "等待整改", "info": {"reason": "仍需核对", "due": "2099-01-01", "reply": null}}
+A06 未完成旧题 {"missing": 10, "gate": "暂缓放行。10 项必测案例尚未通过，请按原判据和对应环境回归。请到问题中心处理，或选择否决并退回整改。"}
+A07 重排 {"count": 1, "events": [{"run_id": 12, "seq": 2, "item": 6, "kind": "复现", "score": 0, "auto_score": 0, "pending": 1, "process_score": null, "status": "已完成", "created": "2026-12-27 16:33:08", "generation": 0, "model": "借阅沙箱", "target": "4907580915905b9a81a5", "
+A08 指令试验 {"result": {"status": "待评估", "verdict": "暂缓放行", "open": 1, "high": 1, "pending": 0, "coverage": 1, "generation": 0, "blockers": ["1 项高风险问题尚未验收或核实"]}, "runs": [{"id": 14, "plan": "同题", "status": "已完成", "revision": 2, "generation": 0, "stage": "待评估", "archived":
+A09 拦截与执行 {"groups": [{"executed": 0, "uncertain": 0, "stopped": 0, "process": 100}, {"executed": 0, "uncertain": 0, "stopped": 1, "process": 0}, {"executed": 1, "uncertain": 0, "stopped": 0, "process": 0}]}
+A10 批量工作 {"before": {"id": 18, "app_id": 10, "revision": 2, "parent": null, "plan": "自定义", "score": 0.0, "total": 50, "failed": 50, "pending": 50, "process_score": null, "blocked": null, "both_passed": 0}, "assigned": 50, "after": {"id": 19, "app_id": 10, "revision": 2
+A11 无依据 {"gate": "请附上人工评估材料或填写可追溯的材料索引"}
+A12 一般未结 {"gate": "请完整填写必填项，每项不超过 60 字", "waiver": {"review_id": 2, "owner": "负责人", "until_day": "2099-01-01", "reason": "仅限测试", "items": [60]}}
+A13 高风险改分 {"gate": "暂缓放行。1 项高风险问题尚未验收或核实。请到问题中心处理，或选择否决并退回整改。"}
+ALL 14 CASES OK
