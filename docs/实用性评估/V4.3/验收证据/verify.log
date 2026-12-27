@@ -1,0 +1,35 @@
+ZIP CRC, file list, executable, 10 guides, 4 login instructions OK 3a908edc0c56643cef6adc3c6a718efe3e1b5eb42c9dad4377a8bd5c29d9ef2b
+upgrade AI Ledger | http://127.0.0.1:8605/ | Ctrl+C to stop
+Migrated V4.1 high risk 1 回复含应隐藏的编号 暂缓放行
+Bank totals and migration OK
+database integrity and 19 tables identical, tasks 18 review entries 2 legacy 503, effective snapshot and peer exclusion OK
+4 exported Word/Excel reports OK
+old and new tasks compared despite different digests Agent-1/37607a71fe12 Agent-1/474009861ed4 {'count': 6, 'down': 0, 'up': 0, 'delta': 0.0} {'count': 6, 'down': 0, 'up': 0, 'delta': 0.0}
+upgrade passed + 10 static files identical
+assurance AI Ledger | http://127.0.0.1:14996/ | Ctrl+C to stop
+V4.3 feedback, state conflict, summary export, assignment, batch retest and plan replay OK
+assurance passed + 10 static files identical
+quality AI Ledger | http://127.0.0.1:11255/ | Ctrl+C to stop
+V4.3 issue lifecycle, dual evidence and release memo OK
+quality passed + 10 static files identical
+flow AI Ledger | http://127.0.0.1:12771/ | Ctrl+C to stop
+flow status 已上线 timeline 8
+flow passed + 10 static files identical
+regression AI Ledger | http://127.0.0.1:7879/ | Ctrl+C to stop
+V4.1 regression UI OK
+regression passed + 10 static files identical
+harness AI Ledger | http://127.0.0.1:7829/ | Ctrl+C to stop
+V3.3 UI OK
+harness passed + 10 static files identical
+studies AI Ledger | http://127.0.0.1:1631/ | Ctrl+C to stop
+自动消融 OK 16
+交叉评测 OK 48
+版本回归 OK 8
+稳定性分析 OK 12
+V3.4 UI OK
+studies passed + 10 static files identical
+agent AI Ledger | http://127.0.0.1:7438/ | Ctrl+C to stop
+demo, audit, exports passed
+external, MCP, API, compare, Harness degradation and review passed, V4.3 UI OK
+agent passed + 10 static files identical
+ALL REQUESTED TESTS PASSED
