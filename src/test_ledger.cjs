@@ -2,6 +2,26 @@ const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const Ledger = require('./ledger.js')
 
+test('四个岗位只显示本岗办理菜单，共享档案、统计及流水', () => {
+  const rules = {登记:['负责人'],整改:['负责人'],上线:['负责人'],评估:['评估员'],
+    批准:['审批人'],退回:['审批人'],备案:['专员']}
+  for (const [role, pages] of Object.entries({负责人:[8,9,3,10],评估员:[8,9,2],审批人:[9,4],专员:[9,5]})) {
+    const access = Ledger.permissions({rules,user:{role}})
+    assert.deepEqual(access.pages, [0,1,...pages,6,7])
+    for (const [action, [who]] of Object.entries(rules)) assert.equal(access.can(action), who===role)
+  }
+})
+
+test('上线登记只列待上线与已上线，且仅待上线可办', () => {
+  const index = Ledger.build({
+    user:{role:'负责人'}, rules:{上线:['负责人',['待上线']]},
+    reviews:[], issues:[], events:[], filings:[], materials:[],
+    apps:['待备案','办理中','待上线','已上线'].map((status,id)=>({status,id}))
+  })
+  assert.deepEqual(Ledger.select(index,{page:10}).map(r=>r.app.status), ['待上线','已上线'])
+  assert.deepEqual(Ledger.select(index,{page:10,status:'我的待办'}).map(r=>r.app.status), ['待上线'])
+})
+
 function demo() {
   return Ledger.build({
     today: '2026-12-23', user: {role: '评估员'},

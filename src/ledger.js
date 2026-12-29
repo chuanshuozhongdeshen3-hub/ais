@@ -1,5 +1,19 @@
 // 一个快照只建立一次索引。界面和导出共用同一批筛选记录。
 const Ledger = (() => {
+  function permissions({rules, user}) {
+    const can = action => rules[action]?.[0] === user.role
+    const pages = [0, 1]
+    if (can('登记') || can('评估')) pages.push(8)
+    pages.push(9)
+    if (can('评估')) pages.push(2)
+    if (can('整改')) pages.push(3)
+    if (can('批准') || can('退回')) pages.push(4)
+    if (can('备案')) pages.push(5)
+    if (can('上线')) pages.push(10)
+    pages.push(6, 7)
+    return {can, pages, actions: Object.keys(rules).filter(can)}
+  }
+
   function history(rows) {
     const byApp = new Map()
     for (const row of rows) {
@@ -64,6 +78,7 @@ const Ledger = (() => {
       case 4: return row.app.status === '待审批' || row.approvedOrReturned
       case 5: return row.filing || row.app.status === '待备案'
       case 6: return row.review
+      case 10: return ['待上线', '已上线'].includes(row.app.status)
       default: return true
     }
   }
@@ -114,7 +129,7 @@ const Ledger = (() => {
     return {score, passed: score >= passScore && !veto}
   }
 
-  return {build, select, csv, percentage, preview}
+  return {permissions, build, select, csv, percentage, preview}
 })()
 
 if (typeof module !== 'undefined') module.exports = Ledger

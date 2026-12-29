@@ -21,6 +21,15 @@ RULES = {
 FIELDS = ('name', 'version', 'department', 'owner', 'model', 'scenario')
 
 
+class Forbidden(ValueError):
+    """账号已登录，但当前岗位没有所请求的权限。"""
+
+
+def authorize(role, action):
+    if not isinstance(action, str) or action not in RULES or role != RULES[action][0]:
+        raise Forbidden('当前岗位不能执行这项操作')
+
+
 def require(ok, message):
     if not ok:
         raise ValueError(message)
@@ -42,7 +51,10 @@ def save_draft(db, data, app_id, now):
     else:
         db.execute('UPDATE apps SET name=?,version=?,department=?,owner=?,model=?,scenario=? WHERE id=?',
                    (*values, app_id))
-    return app_id, ' · '.join(values[:2])
+    needs_test = data.get('needs_test',False)
+    require(type(needs_test) is bool,'请指定应用是否需要实测')
+    db.execute('UPDATE apps SET needs_test=? WHERE id=?',(needs_test,app_id))
+    return app_id, ' · '.join(values[:2])+(' · 高风险应用须引用实测' if needs_test else '')
 
 
 def review(db, data, row, now):
@@ -60,6 +72,16 @@ def review(db, data, row, now):
     ids = list(dict.fromkeys(([run_id] if run_id is not None else [])+requested))
     choices = {r['id']:r for r in summary['runs'] if r['eligible']}
     require(all(k in choices for k in ids),'仅可引用本版本当前构建已完成复核且未归档的真实评测，请刷新后检查')
+    if passed and row['needs_test']:
+        require(any(db.execute('SELECT revision FROM lab_runs WHERE id=?',(k,)).fetchone()[0]==row['revision']
+                    for k in ids),'高风险应用送审前须引用本轮已完成复核的真实评测报告')
+    critical = sum(db.execute('''SELECT count(*) FROM lab_cases WHERE run_id=? AND
+          ((score<80 AND json_extract(question,'$.risk')='高') OR instr(review_flags,'编号泄露')>0)''',
+          (k,)).fetchone()[0] for k in ids)
+    if critical:
+        reason=data.get('risk_note')
+        require(veto or (isinstance(reason,str) and reason.strip()),'存在重大风险提示，请选择关键项否决或填写不否决依据')
+        note += f'\n重大风险提示 {critical} 题。'+('已否决' if veto else '不否决依据：'+field(data,'risk_note'))
     if passed and not ids and not data.get('attachment') and not any(
             r['current'] and r['archived'] for r in summary['runs']):
         require(data.get('material'),'请附上人工评估材料或填写可追溯的材料索引')
@@ -136,8 +158,7 @@ def launch(data):
 def change(db, data, now=None, *, actor=None):
     """校验岗位和修订号，一次成功办理只更新一次版本并写一条事件。"""
     action, role = data.get('action'), data.get('role')
-    require(isinstance(action, str) and action in RULES and role == RULES[action][0],
-            '当前岗位不能执行这项操作')
+    authorize(role, action)
     now = now or dt.datetime.now().isoformat(' ', timespec='seconds')
     app_id = None
     if action != '登记':

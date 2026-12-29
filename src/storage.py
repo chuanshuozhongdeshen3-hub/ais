@@ -27,7 +27,9 @@ def init(path, *, empty=False, provision=True):
         if 'actor' not in columns:
             db.execute('ALTER TABLE events ADD COLUMN actor TEXT REFERENCES accounts(name)')
         # 空值保留旧任务的判分与复核行为，不回算已有记录。
-        for table, name, kind in [('lab_runs','policy','TEXT'),('lab_cases','confidence','REAL'),
+        for table, name, kind in [('apps','needs_test','INTEGER NOT NULL DEFAULT 0'),
+                                  ('lab_cases','failure','TEXT'),('lab_cases','request_info','TEXT'),
+                                  ('lab_runs','policy','TEXT'),('lab_cases','confidence','REAL'),
                                   ('lab_cases','review_flags','TEXT')]:
             if name not in {col['name'] for col in db.execute(f'PRAGMA table_info({table})')}:
                 db.execute(f'ALTER TABLE {table} ADD COLUMN {name} {kind}')

@@ -6,12 +6,12 @@ from zipfile import ZipFile, ZIP_DEFLATED
 
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "src"
-DIST = SRC / "dist" / "V4.3"
+DIST = SRC / "dist" / "V4.4"
 ASSETS = ("index.html", "ledger.js", "ui.js", "style.css", "agent.js", "studies.js",
           "harness.js", "quality.js", "lab.js", "lab.css", "infer.py", "schema.sql")
-GUIDES = ("Agent评测.md", "Agent场景示例.json", "实验中心.md", "Harness对照实验.md", "示例Skill.md", "V4.2更新说明.md", "V4.3更新说明.md", "回执核验示例.json",
+GUIDES = ("V4.4更新说明.md", "Agent评测.md", "Agent场景示例.json", "实验中心.md", "Harness对照实验.md", "示例Skill.md", "V4.2更新说明.md", "V4.3更新说明.md", "回执核验示例.json",
           "普通评测-借阅助手10题.json", "外部应用-借阅助手4场景.json")
-README = """# 知衡 V4.3 · Windows 单机试用
+README = """# 知衡 V4.4 · Windows 单机试用
 
 请完整解压到可写目录，双击 ZhiHeng.exe。程序会打开本机浏览器。窗口中显示本机访问地址，关闭浏览器标签页后服务仍会运行。请等评测完成或暂停后，在程序窗口按 Ctrl+C 退出。
 
@@ -34,6 +34,8 @@ README = """# 知衡 V4.3 · Windows 单机试用
 
 ## 操作指南
 
+- [V4.4 试用与整合说明](docs/V4.4更新说明.md) 了解评分试判、DeepSeek 配置与补测、岗位分工和数据升级。
+
 - [V4.3 操作与升级](docs/V4.3更新说明.md) 查看业务错例、必测清单、旧库核验、撤回批准和例外规则。可使用 [回执核验示例](docs/回执核验示例.json) 对照状态和关键步骤。
 - [V4.2 更新说明](docs/V4.2更新说明.md) 从应用关联、问题分派、风险诊断到复测、验收与上线建议。
 - [借阅助手普通评测 10 题](docs/普通评测-借阅助手10题.json) 和 [外部应用 4 场景](docs/外部应用-借阅助手4场景.json) 可导入。配套模拟数据约定见更新说明。
@@ -49,12 +51,12 @@ def build():
     if sys.platform != "win32":
         raise SystemExit("请在 Windows 下生成试用程序")
     args = [sys.executable, "-m", "PyInstaller", "--onefile", "--name", "ZhiHeng",
-            "--distpath", str(DIST), "--workpath", str(SRC / "build" / "V4.3"),
+            "--distpath", str(DIST), "--workpath", str(SRC / "build" / "V4.4"),
             "--version-file", str(ROOT / "tools" / "ZhiHeng.version.txt")]
     for filename in ASSETS:
         args.extend(["--add-data", filename + ":."])
     subprocess.run([*args, "app.py"], cwd=SRC, check=True)
-    archive = DIST / "知衡V4.3_试用包.zip"
+    archive = DIST / "知衡V4.4_试用包.zip"
     with ZipFile(archive, "w", compression=ZIP_DEFLATED) as package:
         package.write(DIST / "ZhiHeng.exe", "ZhiHeng.exe")
         package.writestr("README.md", README.encode("utf-8-sig"))
