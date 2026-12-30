@@ -1,0 +1,11 @@
+V3.3 UI OK
+自动消融 OK 16
+交叉评测 OK 48
+版本回归 OK 8
+稳定性分析 OK 12
+V3.4 UI OK
+demo, audit, exports passed
+external, MCP, API, compare, Harness degradation and review passed, V4.3 UI OK
+V4.1 regression UI OK
+V4.3 issue lifecycle, dual evidence and release memo OK
+V4.3 feedback, state conflict, summary export, assignment, batch retest and plan replay OK

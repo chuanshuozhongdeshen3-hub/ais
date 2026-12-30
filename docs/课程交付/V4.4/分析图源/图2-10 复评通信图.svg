@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="620" viewBox="0 0 1000 620"><rect width="100%" height="100%" fill="white"/>
+<rect x="10.0" y="38" width="242" height="84" rx="0" fill="#EFF4F8" stroke="#193750" stroke-width="2"/>
+<polyline points="54.66666666666667,96.64 207.33333333333331,96.64" stroke="#193750" stroke-width="1.5" fill="none" stroke-dasharray="none"/>
+<text x="131" y="89.36" font-family="Microsoft YaHei, sans-serif" font-size="26" font-weight="700" fill="#193750" text-anchor="middle">界面 : 浏览器</text>
+<rect x="720.0" y="38" width="260" height="84" rx="0" fill="#EAF6F4" stroke="#076D69" stroke-width="2"/>
+<polyline points="773.6666666666666,96.64 926.3333333333333,96.64" stroke="#193750" stroke-width="1.5" fill="none" stroke-dasharray="none"/>
+<text x="850" y="89.36" font-family="Microsoft YaHei, sans-serif" font-size="26" font-weight="700" fill="#193750" text-anchor="middle">入口 : 处理器</text>
+<rect x="711.0" y="465" width="278" height="84" rx="0" fill="#EAF6F4" stroke="#076D69" stroke-width="2"/>
+<polyline points="760.6666666666666,523.64 939.3333333333333,523.64" stroke="#193750" stroke-width="1.5" fill="none" stroke-dasharray="none"/>
+<text x="850" y="516.36" font-family="Microsoft YaHei, sans-serif" font-size="26" font-weight="700" fill="#193750" text-anchor="middle">服务 : 办理模块</text>
+<rect x="9.0" y="465" width="244" height="84" rx="0" fill="#EFF4F8" stroke="#193750" stroke-width="2"/>
+<polyline points="51.33333333333333,523.64 210.66666666666669,523.64" stroke="#193750" stroke-width="1.5" fill="none" stroke-dasharray="none"/>
+<text x="131" y="516.36" font-family="Microsoft YaHei, sans-serif" font-size="26" font-weight="700" fill="#193750" text-anchor="middle">连接 : SQLite</text>
+<polyline points="252,65 720,65" stroke="#193750" stroke-width="2.5" fill="none" stroke-dasharray="none"/>
+<polyline points="706.0,72.0 720,65 706.0,58.0" stroke="#193750" stroke-width="2.5" fill="none" stroke-dasharray="none"/>
+<text x="486.0" y="52.64" font-family="Microsoft YaHei, sans-serif" font-size="24" font-weight="400" fill="#193750" text-anchor="middle">1  提交复评表单</text>
+<polyline points="720,101 252,101" stroke="#193750" stroke-width="2.5" fill="none" stroke-dasharray="none"/>
+<polyline points="266.0,94.0 252,101 266.0,108.0" stroke="#193750" stroke-width="2.5" fill="none" stroke-dasharray="none"/>
+<text x="486.0" y="140.64" font-family="Microsoft YaHei, sans-serif" font-size="24" font-weight="400" fill="#193750" text-anchor="middle">2  确认提交，返回编号</text>
+<polyline points="850,122 850,465" stroke="#193750" stroke-width="2" fill="none" stroke-dasharray="none"/>
+<polyline points="843.0,451.0 850,465 857.0,451.0" stroke="#193750" stroke-width="2.5" fill="none" stroke-dasharray="none"/>
+<text x="747" y="237.28" font-family="Microsoft YaHei, sans-serif" font-size="23" font-weight="400" fill="#193750" text-anchor="middle">1.2  调用办理逻辑</text>
+<text x="744" y="275.28" font-family="Microsoft YaHei, sans-serif" font-size="23" font-weight="400" fill="#076D69" text-anchor="middle">1.2.3  返回编号</text>
+<polyline points="881,465 881,122" stroke="#076D69" stroke-width="2.5" fill="none" stroke-dasharray="none"/>
+<polyline points="888.0,136.0 881,122 874.0,136.0" stroke="#076D69" stroke-width="2.5" fill="none" stroke-dasharray="none"/>
+<polyline points="732,122 583,338 235,465" stroke="#527181" stroke-width="2.5" fill="none" stroke-dasharray="none"/>
+<polyline points="245.7517962981282,453.624637308483 235,465 250.55136793209053,466.77621942359235" stroke="#527181" stroke-width="2.5" fill="none" stroke-dasharray="none"/>
+<text x="395" y="231.28" font-family="Microsoft YaHei, sans-serif" font-size="23" font-weight="400" fill="#193750" text-anchor="middle">1.1  开启事务，核对身份</text>
+<text x="396" y="275.28" font-family="Microsoft YaHei, sans-serif" font-size="23" font-weight="400" fill="#193750" text-anchor="middle">1.3  校验通过后提交</text>
+<polyline points="711,496 253,496" stroke="#193750" stroke-width="2.5" fill="none" stroke-dasharray="none"/>
+<polyline points="267.0,489.0 253,496 267.0,503.0" stroke="#193750" stroke-width="2.5" fill="none" stroke-dasharray="none"/>
+<text x="482.0" y="483.64" font-family="Microsoft YaHei, sans-serif" font-size="24" font-weight="400" fill="#193750" text-anchor="middle">1.2.1  读取版本与原修订号</text>
+<polyline points="711,530 253,530" stroke="#193750" stroke-width="2.5" fill="none" stroke-dasharray="none"/>
+<polyline points="267.0,523.0 253,530 267.0,537.0" stroke="#193750" stroke-width="2.5" fill="none" stroke-dasharray="none"/>
+<text x="482.0" y="571.64" font-family="Microsoft YaHei, sans-serif" font-size="24" font-weight="400" fill="#193750" text-anchor="middle">1.2.2  写入评估、轮次、状态与事件</text>
+</svg>

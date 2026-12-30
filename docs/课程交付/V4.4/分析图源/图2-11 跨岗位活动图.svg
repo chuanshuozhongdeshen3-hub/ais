@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="1160" viewBox="0 0 1000 1160"><rect width="100%" height="100%" fill="white"/>
+<rect x="4" y="10" width="248" height="1140" rx="0" fill="#FFFFFF" stroke="#A0B4BE" stroke-width="2"/>
+<rect x="4" y="10" width="248" height="68" rx="0" fill="#EFF4F8" stroke="#527181" stroke-width="2"/>
+<text x="128" y="53.36" font-family="Microsoft YaHei, sans-serif" font-size="26" font-weight="700" fill="#193750" text-anchor="middle">应用负责人</text>
+<rect x="252" y="10" width="248" height="1140" rx="0" fill="#FFFFFF" stroke="#A0B4BE" stroke-width="2"/>
+<rect x="252" y="10" width="248" height="68" rx="0" fill="#EFF4F8" stroke="#527181" stroke-width="2"/>
+<text x="376" y="53.36" font-family="Microsoft YaHei, sans-serif" font-size="26" font-weight="700" fill="#193750" text-anchor="middle">安全评估员</text>
+<rect x="500" y="10" width="248" height="1140" rx="0" fill="#FFFFFF" stroke="#A0B4BE" stroke-width="2"/>
+<rect x="500" y="10" width="248" height="68" rx="0" fill="#EFF4F8" stroke="#527181" stroke-width="2"/>
+<text x="624" y="53.36" font-family="Microsoft YaHei, sans-serif" font-size="26" font-weight="700" fill="#193750" text-anchor="middle">审批负责人</text>
+<rect x="748" y="10" width="248" height="1140" rx="0" fill="#FFFFFF" stroke="#A0B4BE" stroke-width="2"/>
+<rect x="748" y="10" width="248" height="68" rx="0" fill="#EFF4F8" stroke="#527181" stroke-width="2"/>
+<text x="872" y="53.36" font-family="Microsoft YaHei, sans-serif" font-size="26" font-weight="700" fill="#193750" text-anchor="middle">备案专员</text>
+<ellipse cx="128" cy="123" rx="14.0" ry="14.0" fill="#193750" stroke="#193750" stroke-width="2"/>
+<polyline points="128,137 128,174" stroke="#193750" stroke-width="2.5" fill="none" stroke-dasharray="none"/>
+<polyline points="121.0,160.0 128,174 135.0,160.0" stroke="#193750" stroke-width="2.5" fill="none" stroke-dasharray="none"/>
+<rect x="29.0" y="174.0" width="198" height="70" rx="15" fill="#EFF4F8" stroke="#193750" stroke-width="2"/>
+<text x="128" y="218.36" font-family="Microsoft YaHei, sans-serif" font-size="26" font-weight="700" fill="#193750" text-anchor="middle">登记并提交</text>
+<polyline points="227,209 334,209" stroke="#193750" stroke-width="2.5" fill="none" stroke-dasharray="none"/>
+<polyline points="320.0,216.0 334,209 320.0,202.0" stroke="#193750" stroke-width="2.5" fill="none" stroke-dasharray="none"/>
+<polyline points="336,209 376,175 416,209 376,243 336,209" stroke="#076D69" stroke-width="3" fill="#EAF6F4" stroke-dasharray="none"/>
+<polyline points="376,243 376,297" stroke="#193750" stroke-width="2.5" fill="none" stroke-dasharray="none"/>
+<polyline points="369.0,283.0 376,297 383.0,283.0" stroke="#193750" stroke-width="2.5" fill="none" stroke-dasharray="none"/>
+<rect x="279.5" y="297.0" width="193" height="72" rx="15" fill="#EAF6F4" stroke="#076D69" stroke-width="2"/>
+<text x="376" y="342.36" font-family="Microsoft YaHei, sans-serif" font-size="26" font-weight="700" fill="#076D69" text-anchor="middle">初评或复评</text>
+<polyline points="376,369 376,427" stroke="#193750" stroke-width="2.5" fill="none" stroke-dasharray="none"/>
+<polyline points="369.0,413.0 376,427 383.0,413.0" stroke="#193750" stroke-width="2.5" fill="none" stroke-dasharray="none"/>
+<polyline points="336,461 376,427 416,461 376,495 336,461" stroke="#076D69" stroke-width="3" fill="#EAF6F4" stroke-dasharray="none"/>
+<text x="376" y="523.28" font-family="Microsoft YaHei, sans-serif" font-size="23" font-weight="400" fill="#076D69" text-anchor="middle">评估通过？</text>
+<polyline points="416,461 529,461" stroke="#193750" stroke-width="2.5" fill="none" stroke-dasharray="none"/>
+<polyline points="515.0,468.0 529,461 515.0,454.0" stroke="#193750" stroke-width="2.5" fill="none" stroke-dasharray="none"/>
+<text x="461" y="442.28" font-family="Microsoft YaHei, sans-serif" font-size="23" font-weight="400" fill="#193750" text-anchor="middle">[是]</text>
+<rect x="529.0" y="426.0" width="190" height="70" rx="15" fill="#EFF4F8" stroke="#193750" stroke-width="2"/>
+<text x="624" y="470.36" font-family="Microsoft YaHei, sans-serif" font-size="26" font-weight="700" fill="#193750" text-anchor="middle">审查评估材料</text>
+<polyline points="624,496 624,638" stroke="#193750" stroke-width="2.5" fill="none" stroke-dasharray="none"/>
+<polyline points="617.0,624.0 624,638 631.0,624.0" stroke="#193750" stroke-width="2.5" fill="none" stroke-dasharray="none"/>
+<polyline points="584,672 624,638 664,672 624,706 584,672" stroke="#076D69" stroke-width="3" fill="#EAF6F4" stroke-dasharray="none"/>
+<text x="626" y="735.28" font-family="Microsoft YaHei, sans-serif" font-size="23" font-weight="400" fill="#076D69" text-anchor="middle">批准？</text>
+<polyline points="336,461 230,461 230,608 168,608" stroke="#994415" stroke-width="2.5" fill="none" stroke-dasharray="none"/>
+<polyline points="182.0,601.0 168,608 182.0,615.0" stroke="#994415" stroke-width="2.5" fill="none" stroke-dasharray="none"/>
+<text x="295" y="445.64" font-family="Microsoft YaHei, sans-serif" font-size="24" font-weight="400" fill="#994415" text-anchor="middle">[否]</text>
+<polyline points="584,672 128,672 128,642" stroke="#994415" stroke-width="2.5" fill="none" stroke-dasharray="none"/>
+<polyline points="135.0,656.0 128,642 121.0,656.0" stroke="#994415" stroke-width="2.5" fill="none" stroke-dasharray="none"/>
+<text x="373" y="647.28" font-family="Microsoft YaHei, sans-serif" font-size="23" font-weight="400" fill="#994415" text-anchor="middle">[退回，指定整改期限]</text>
+<polyline points="88,608 128,574 168,608 128,642 88,608" stroke="#076D69" stroke-width="3" fill="#EAF6F4" stroke-dasharray="none"/>
+<polyline points="88,608 38,608 38,337 51,337" stroke="#193750" stroke-width="2.5" fill="none" stroke-dasharray="none"/>
+<polyline points="37.0,344.0 51,337 37.0,330.0" stroke="#193750" stroke-width="2.5" fill="none" stroke-dasharray="none"/>
+<rect x="51.0" y="299.5" width="188" height="75" rx="15" fill="#EFF4F8" stroke="#193750" stroke-width="2"/>
+<text x="145" y="346.36" font-family="Microsoft YaHei, sans-serif" font-size="26" font-weight="700" fill="#193750" text-anchor="middle">提交整改回复</text>
+<polyline points="145,299.5 145,273 308,273 308,228 356,228" stroke="#193750" stroke-width="2.5" fill="none" stroke-dasharray="none"/>
+<polyline points="342.0,235.0 356,228 342.0,221.0" stroke="#193750" stroke-width="2.5" fill="none" stroke-dasharray="none"/>
+<polyline points="664,672 832,672" stroke="#193750" stroke-width="2.5" fill="none" stroke-dasharray="none"/>
+<polyline points="818.0,679.0 832,672 818.0,665.0" stroke="#193750" stroke-width="2.5" fill="none" stroke-dasharray="none"/>
+<text x="707" y="646.28" font-family="Microsoft YaHei, sans-serif" font-size="23" font-weight="400" fill="#193750" text-anchor="middle">[批准]</text>
+<polyline points="832,672 872,638 912,672 872,706 832,672" stroke="#076D69" stroke-width="3" fill="#EAF6F4" stroke-dasharray="none"/>
+<polyline points="872,706 872,758" stroke="#193750" stroke-width="2.5" fill="none" stroke-dasharray="none"/>
+<polyline points="865.0,744.0 872,758 879.0,744.0" stroke="#193750" stroke-width="2.5" fill="none" stroke-dasharray="none"/>
+<rect x="777.0" y="758.0" width="190" height="76" rx="15" fill="#EAF6F4" stroke="#076D69" stroke-width="2"/>
+<text x="872" y="805.36" font-family="Microsoft YaHei, sans-serif" font-size="26" font-weight="700" fill="#076D69" text-anchor="middle">核对备案结果</text>
+<polyline points="872,834 872,899" stroke="#193750" stroke-width="2.5" fill="none" stroke-dasharray="none"/>
+<polyline points="865.0,885.0 872,899 879.0,885.0" stroke="#193750" stroke-width="2.5" fill="none" stroke-dasharray="none"/>
+<polyline points="832,933 872,899 912,933 872,967 832,933" stroke="#076D69" stroke-width="3" fill="#EAF6F4" stroke-dasharray="none"/>
+<polyline points="912,933 981,933 981,672 912,672" stroke="#994415" stroke-width="2.5" fill="none" stroke-dasharray="none"/>
+<polyline points="926.0,665.0 912,672 926.0,679.0" stroke="#994415" stroke-width="2.5" fill="none" stroke-dasharray="none"/>
+<text x="874" y="1000.92" font-family="Microsoft YaHei, sans-serif" font-size="22" font-weight="400" fill="#994415" text-anchor="middle">[办理中，续办]</text>
+<polyline points="832,933 228,933" stroke="#193750" stroke-width="2.5" fill="none" stroke-dasharray="none"/>
+<polyline points="242.0,926.0 228,933 242.0,940.0" stroke="#193750" stroke-width="2.5" fill="none" stroke-dasharray="none"/>
+<text x="625" y="912.0" font-family="Microsoft YaHei, sans-serif" font-size="25" font-weight="400" fill="#076D69" text-anchor="middle">[已备案或不适用]</text>
+<rect x="28.0" y="893.0" width="200" height="80" rx="15" fill="#EAF6F4" stroke="#076D69" stroke-width="2"/>
+<text x="128" y="942.36" font-family="Microsoft YaHei, sans-serif" font-size="26" font-weight="700" fill="#076D69" text-anchor="middle">登记上线</text>
+<polyline points="128,973 128,1060" stroke="#193750" stroke-width="2.5" fill="none" stroke-dasharray="none"/>
+<polyline points="121.0,1046.0 128,1060 135.0,1046.0" stroke="#193750" stroke-width="2.5" fill="none" stroke-dasharray="none"/>
+<ellipse cx="128" cy="1082" rx="22.0" ry="22.0" fill="#FFFFFF" stroke="#193750" stroke-width="3"/>
+<ellipse cx="128" cy="1082" rx="14.0" ry="14.0" fill="#193750" stroke="#193750" stroke-width="2"/>
+</svg>
