@@ -9,7 +9,8 @@ SRC = ROOT / "src"
 DIST = SRC / "dist" / "V4.4"
 ASSETS = ("index.html", "ledger.js", "ui.js", "style.css", "agent.js", "studies.js",
           "harness.js", "quality.js", "lab.js", "lab.css", "infer.py", "schema.sql")
-GUIDES = ("V4.4更新说明.md", "Agent评测.md", "Agent场景示例.json", "实验中心.md", "Harness对照实验.md", "示例Skill.md", "V4.2更新说明.md", "V4.3更新说明.md", "回执核验示例.json",
+GUIDES = ("V4.4更新说明.md", "业务流程.md", "评测与复核.md", "问题整改与发布规则.md", "评分标准库.md",
+          "Agent评测.md", "Agent场景示例.json", "实验中心.md", "Harness对照实验.md", "示例Skill.md", "V4.2更新说明.md", "V4.3更新说明.md", "回执核验示例.json",
           "普通评测-借阅助手10题.json", "外部应用-借阅助手4场景.json")
 README = """# 知衡 V4.4 · Windows 单机试用
 
@@ -23,7 +24,7 @@ README = """# 知衡 V4.4 · Windows 单机试用
 | --- | --- | --- | --- |
 | 应用负责人 | owner | owner-demo-26 | 登记、提评、自动评测、整改和上线 |
 | 安全评估员 | review | review-demo-26 | 自动评测、人工复核、应用评估和复评 |
-| 审批负责人 | approve | approve-demo-26 | 批准或退回 |
+| 审批负责人 | approve | approve-demo-26 | 批准、退回或在上线前撤回批准 |
 | 备案专员 | filing | filing-demo-26 | 办理备案 |
 
 推荐先以 owner 运行 Agent 离线演练，再用 review 进入“自动评测 → 人工复核工作台”。台账演练按 owner 登记并提交、review 评估、approve 审批、filing 备案、owner 上线的顺序办理。若评估未通过，由 owner 整改后再交 review 复评。普通评测和 Agent 实测均可关联应用版本。请在问题中心核实失败项，完成复测验收后再申请放行。
@@ -34,7 +35,10 @@ README = """# 知衡 V4.4 · Windows 单机试用
 
 ## 操作指南
 
-- [V4.4 试用与整合说明](docs/V4.4更新说明.md) 了解评分试判、DeepSeek 配置与补测、岗位分工和数据升级。
+- [V4.4 试用与升级](docs/V4.4更新说明.md) 包括常规接口配置和数据迁移。
+- [业务流程](docs/业务流程.md) 按四岗演练从登记到上线，核对评估材料和办理记录。
+- [评测与复核](docs/评测与复核.md) 区分普通补测、问题复测和 Agent 异常恢复。用[评分标准库](docs/评分标准库.md)试判单题。
+- [问题整改与发布规则](docs/问题整改与发布规则.md) 核对构建、必测清单、整改验收和高风险应用的本轮证据。
 
 - [V4.3 操作与升级](docs/V4.3更新说明.md) 查看业务错例、必测清单、旧库核验、撤回批准和例外规则。可使用 [回执核验示例](docs/回执核验示例.json) 对照状态和关键步骤。
 - [V4.2 更新说明](docs/V4.2更新说明.md) 从应用关联、问题分派、风险诊断到复测、验收与上线建议。

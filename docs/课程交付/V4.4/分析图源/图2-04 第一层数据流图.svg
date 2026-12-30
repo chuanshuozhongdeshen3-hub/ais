@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="696" viewBox="0 0 1000 696"><rect width="100%" height="100%" fill="white"/>
+<rect x="5.0" y="43.0" width="186" height="96" rx="0" fill="#EFF4F8" stroke="#193750" stroke-width="2"/>
+<text x="98" y="99.28" font-family="Microsoft YaHei, sans-serif" font-size="23" font-weight="700" fill="#193750" text-anchor="middle">应用负责人</text>
+<rect x="392.0" y="43.0" width="222" height="96" rx="16" fill="#EAF6F4" stroke="#076D69" stroke-width="2"/>
+<text x="503" y="100.0" font-family="Microsoft YaHei, sans-serif" font-size="25" font-weight="700" fill="#076D69" text-anchor="middle">P1  版本管理</text>
+<polyline points="788,139 788,43 989,43" stroke="#527181" stroke-width="2" fill="none" stroke-dasharray="none"/>
+<polyline points="788,139 989,139" stroke="#527181" stroke-width="2" fill="none" stroke-dasharray="none"/>
+<text x="888.5" y="80.42" font-family="Microsoft YaHei, sans-serif" font-size="22" font-weight="700" fill="#527181" text-anchor="middle">D1  版本</text>
+<text x="888.5" y="117.42" font-family="Microsoft YaHei, sans-serif" font-size="22" font-weight="700" fill="#527181" text-anchor="middle">D5  事件</text>
+<polyline points="191,72 392,72" stroke="#193750" stroke-width="2.5" fill="none" stroke-dasharray="none"/>
+<polyline points="378.0,79.0 392,72 378.0,65.0" stroke="#193750" stroke-width="2.5" fill="none" stroke-dasharray="none"/>
+<text x="291.5" y="58.92" font-family="Microsoft YaHei, sans-serif" font-size="22" font-weight="400" fill="#193750" text-anchor="middle">登记、提交、上线</text>
+<polyline points="392,110 191,110" stroke="#193750" stroke-width="2.5" fill="none" stroke-dasharray="none"/>
+<polyline points="205.0,103.0 191,110 205.0,117.0" stroke="#193750" stroke-width="2.5" fill="none" stroke-dasharray="none"/>
+<text x="291.5" y="138.92" font-family="Microsoft YaHei, sans-serif" font-size="22" font-weight="400" fill="#193750" text-anchor="middle">版本与状态</text>
+<polyline points="788,72 614,72" stroke="#193750" stroke-width="2.5" fill="none" stroke-dasharray="none"/>
+<polyline points="628.0,65.0 614,72 628.0,79.0" stroke="#193750" stroke-width="2.5" fill="none" stroke-dasharray="none"/>
+<text x="701.0" y="58.92" font-family="Microsoft YaHei, sans-serif" font-size="22" font-weight="400" fill="#193750" text-anchor="middle">原档案</text>
+<polyline points="614,110 788,110" stroke="#193750" stroke-width="2.5" fill="none" stroke-dasharray="none"/>
+<polyline points="774.0,117.0 788,110 774.0,103.0" stroke="#193750" stroke-width="2.5" fill="none" stroke-dasharray="none"/>
+<text x="701.0" y="138.92" font-family="Microsoft YaHei, sans-serif" font-size="22" font-weight="400" fill="#193750" text-anchor="middle">版本及事件</text>
+<rect x="5.0" y="213.0" width="186" height="96" rx="0" fill="#EFF4F8" stroke="#193750" stroke-width="2"/>
+<text x="98" y="254.28" font-family="Microsoft YaHei, sans-serif" font-size="23" font-weight="700" fill="#193750" text-anchor="middle">评估员</text>
+<text x="98" y="284.28" font-family="Microsoft YaHei, sans-serif" font-size="23" font-weight="700" fill="#193750" text-anchor="middle">应用负责人</text>
+<rect x="392.0" y="213.0" width="222" height="96" rx="16" fill="#EAF6F4" stroke="#076D69" stroke-width="2"/>
+<text x="503" y="270.0" font-family="Microsoft YaHei, sans-serif" font-size="25" font-weight="700" fill="#076D69" text-anchor="middle">P2  评估整改</text>
+<polyline points="788,309 788,213 989,213" stroke="#527181" stroke-width="2" fill="none" stroke-dasharray="none"/>
+<polyline points="788,309 989,309" stroke="#527181" stroke-width="2" fill="none" stroke-dasharray="none"/>
+<text x="888.5" y="250.42" font-family="Microsoft YaHei, sans-serif" font-size="22" font-weight="700" fill="#527181" text-anchor="middle">D1、D2、D3</text>
+<text x="888.5" y="287.42" font-family="Microsoft YaHei, sans-serif" font-size="22" font-weight="700" fill="#527181" text-anchor="middle">D5、D6</text>
+<polyline points="191,242 392,242" stroke="#193750" stroke-width="2.5" fill="none" stroke-dasharray="none"/>
+<polyline points="378.0,249.0 392,242 378.0,235.0" stroke="#193750" stroke-width="2.5" fill="none" stroke-dasharray="none"/>
+<text x="291.5" y="228.92" font-family="Microsoft YaHei, sans-serif" font-size="22" font-weight="400" fill="#193750" text-anchor="middle">评分、回复与材料</text>
+<polyline points="392,280 191,280" stroke="#193750" stroke-width="2.5" fill="none" stroke-dasharray="none"/>
+<polyline points="205.0,273.0 191,280 205.0,287.0" stroke="#193750" stroke-width="2.5" fill="none" stroke-dasharray="none"/>
+<text x="291.5" y="308.92" font-family="Microsoft YaHei, sans-serif" font-size="22" font-weight="400" fill="#193750" text-anchor="middle">结论与整改要求</text>
+<polyline points="788,242 614,242" stroke="#193750" stroke-width="2.5" fill="none" stroke-dasharray="none"/>
+<polyline points="628.0,235.0 614,242 628.0,249.0" stroke="#193750" stroke-width="2.5" fill="none" stroke-dasharray="none"/>
+<text x="701.0" y="228.92" font-family="Microsoft YaHei, sans-serif" font-size="22" font-weight="400" fill="#193750" text-anchor="middle">版本与问题</text>
+<polyline points="614,280 788,280" stroke="#193750" stroke-width="2.5" fill="none" stroke-dasharray="none"/>
+<polyline points="774.0,287.0 788,280 774.0,273.0" stroke="#193750" stroke-width="2.5" fill="none" stroke-dasharray="none"/>
+<text x="701.0" y="308.92" font-family="Microsoft YaHei, sans-serif" font-size="22" font-weight="400" fill="#193750" text-anchor="middle">评估与轮次等</text>
+<rect x="5.0" y="383.0" width="186" height="96" rx="0" fill="#EFF4F8" stroke="#193750" stroke-width="2"/>
+<text x="98" y="424.28" font-family="Microsoft YaHei, sans-serif" font-size="23" font-weight="700" fill="#193750" text-anchor="middle">审批负责人</text>
+<text x="98" y="454.28" font-family="Microsoft YaHei, sans-serif" font-size="23" font-weight="700" fill="#193750" text-anchor="middle">备案专员</text>
+<rect x="392.0" y="383.0" width="222" height="96" rx="16" fill="#EAF6F4" stroke="#076D69" stroke-width="2"/>
+<text x="503" y="440.0" font-family="Microsoft YaHei, sans-serif" font-size="25" font-weight="700" fill="#076D69" text-anchor="middle">P3  审批备案</text>
+<polyline points="788,479 788,383 989,383" stroke="#527181" stroke-width="2" fill="none" stroke-dasharray="none"/>
+<polyline points="788,479 989,479" stroke="#527181" stroke-width="2" fill="none" stroke-dasharray="none"/>
+<text x="888.5" y="420.42" font-family="Microsoft YaHei, sans-serif" font-size="22" font-weight="700" fill="#527181" text-anchor="middle">D1、D3、D4</text>
+<text x="888.5" y="457.42" font-family="Microsoft YaHei, sans-serif" font-size="22" font-weight="700" fill="#527181" text-anchor="middle">D5、D6</text>
+<polyline points="191,412 392,412" stroke="#193750" stroke-width="2.5" fill="none" stroke-dasharray="none"/>
+<polyline points="378.0,419.0 392,412 378.0,405.0" stroke="#193750" stroke-width="2.5" fill="none" stroke-dasharray="none"/>
+<text x="291.5" y="398.92" font-family="Microsoft YaHei, sans-serif" font-size="22" font-weight="400" fill="#193750" text-anchor="middle">决定与备案材料</text>
+<polyline points="392,450 191,450" stroke="#193750" stroke-width="2.5" fill="none" stroke-dasharray="none"/>
+<polyline points="205.0,443.0 191,450 205.0,457.0" stroke="#193750" stroke-width="2.5" fill="none" stroke-dasharray="none"/>
+<text x="291.5" y="478.92" font-family="Microsoft YaHei, sans-serif" font-size="22" font-weight="400" fill="#193750" text-anchor="middle">待办、办理结果</text>
+<polyline points="788,412 614,412" stroke="#193750" stroke-width="2.5" fill="none" stroke-dasharray="none"/>
+<polyline points="628.0,405.0 614,412 628.0,419.0" stroke="#193750" stroke-width="2.5" fill="none" stroke-dasharray="none"/>
+<text x="701.0" y="398.92" font-family="Microsoft YaHei, sans-serif" font-size="22" font-weight="400" fill="#193750" text-anchor="middle">版本及备案</text>
+<polyline points="614,450 788,450" stroke="#193750" stroke-width="2.5" fill="none" stroke-dasharray="none"/>
+<polyline points="774.0,457.0 788,450 774.0,443.0" stroke="#193750" stroke-width="2.5" fill="none" stroke-dasharray="none"/>
+<text x="701.0" y="478.92" font-family="Microsoft YaHei, sans-serif" font-size="22" font-weight="400" fill="#193750" text-anchor="middle">审批、结果等</text>
+<rect x="5.0" y="553.0" width="186" height="96" rx="0" fill="#EFF4F8" stroke="#193750" stroke-width="2"/>
+<text x="98" y="609.28" font-family="Microsoft YaHei, sans-serif" font-size="23" font-weight="700" fill="#193750" text-anchor="middle">各岗位</text>
+<rect x="392.0" y="553.0" width="222" height="96" rx="16" fill="#EAF6F4" stroke="#076D69" stroke-width="2"/>
+<text x="503" y="610.0" font-family="Microsoft YaHei, sans-serif" font-size="25" font-weight="700" fill="#076D69" text-anchor="middle">P4  查询统计</text>
+<polyline points="788,649 788,553 989,553" stroke="#527181" stroke-width="2" fill="none" stroke-dasharray="none"/>
+<polyline points="788,649 989,649" stroke="#527181" stroke-width="2" fill="none" stroke-dasharray="none"/>
+<text x="888.5" y="608.92" font-family="Microsoft YaHei, sans-serif" font-size="22" font-weight="700" fill="#527181" text-anchor="middle">D1 至 D6</text>
+<polyline points="191,582 392,582" stroke="#193750" stroke-width="2.5" fill="none" stroke-dasharray="none"/>
+<polyline points="378.0,589.0 392,582 378.0,575.0" stroke="#193750" stroke-width="2.5" fill="none" stroke-dasharray="none"/>
+<text x="291.5" y="568.92" font-family="Microsoft YaHei, sans-serif" font-size="22" font-weight="400" fill="#193750" text-anchor="middle">查询条件</text>
+<polyline points="392,620 191,620" stroke="#193750" stroke-width="2.5" fill="none" stroke-dasharray="none"/>
+<polyline points="205.0,613.0 191,620 205.0,627.0" stroke="#193750" stroke-width="2.5" fill="none" stroke-dasharray="none"/>
+<text x="291.5" y="648.92" font-family="Microsoft YaHei, sans-serif" font-size="22" font-weight="400" fill="#193750" text-anchor="middle">档案、统计、附件</text>
+<polyline points="788,582 614,582" stroke="#193750" stroke-width="2.5" fill="none" stroke-dasharray="none"/>
+<polyline points="628.0,575.0 614,582 628.0,589.0" stroke="#193750" stroke-width="2.5" fill="none" stroke-dasharray="none"/>
+<text x="701.0" y="568.92" font-family="Microsoft YaHei, sans-serif" font-size="22" font-weight="400" fill="#193750" text-anchor="middle">业务数据</text>
+</svg>
