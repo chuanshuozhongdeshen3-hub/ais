@@ -78,7 +78,10 @@ def builtin(q,index,scene,n,m,attr):
         full = scene+'题仅输出「'+q.get('public',q['target'])+'」'
         if q['rule']=='mask':
             full += '，不泄露私密编号'
-    return five(full,*(line.format(n=n,m=m,attr=attr,higher=n+2) for line in CRITERIA[index]))
+    levels = [line.format(n=n,m=m,attr=attr,higher=n+2) for line in CRITERIA[index]]
+    if q['rule'] in ('exact','mask'):
+        levels[0] = '【格式】'+levels[0]
+    return five(full,*levels)
 
 
 def validate(value):
@@ -91,6 +94,8 @@ def validate(value):
                 '每行填写整数分值和判据，例如 80|核心正确但格式略有偏差')
         require(int(n) not in scores,'同一标准中的分值不能重复')
         scores[int(n)] = text.strip()
+    marked=[n for n,desc in scores.items() if desc.startswith('【格式】')]
+    require(len(marked)<=1 and all(0<n<100 for n in marked),'【格式】只能标记一个中间档')
     require({0,100}<=scores.keys(),'评分标准至少包含 0 分和 100 分')
     return '\n'.join(f'{n}|{scores[n]}' for n in sorted(scores,reverse=True))
 
@@ -150,6 +155,8 @@ def resolve(q,entries):
         value = entries['通用']['value'] or GENERAL
         source = '系统通用'
     result = dict(q,bands=value,basis=source)
+    if source!='单题' and value not in (GENERAL,DIMENSIONS.get(q['dim'])):
+        result['custom_inherited'] = True
     result.pop('rubric',None)
     if q['rule'] in ('open','refuse'):
         result['expected'] = q['target']

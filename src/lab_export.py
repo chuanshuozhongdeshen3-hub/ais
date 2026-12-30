@@ -74,12 +74,16 @@ def rows(run,view):
         yield ['通过',run['passed'],'未通过',run['failed'],'待复核',run['pending'],'平均耗时 ms',run['latency']]
         yield ['计分说明','已判分题目加权平均（默认权重 1），单题 80 分通过，待复核可能与已判分重叠。'+run.get('policyText','')]
     yield ['场景编号' if agent else '题号','维度','问题与上下文','预期行为','原始回答','耗时 ms','自动结果分' if agent else '自动分','判定依据','当前结果分' if agent else '当前分','待复核','人工复核记录','调用轨迹' if agent else '建议'] + (['过程分','双项结论'] if agent else [])
+    for failure in view.get('failures',[]):
+        yield [str(failure['seq']),'待补测','','','',None,None,failure['failure'],None,'否','','补测后再使用本报告']
     for case in view['cases']:
         q = case['question']
         notes = '\n'.join(f"{h['created']} {h['actor']} · {h['score']} 分 · {h['note']}" for h in view['checks']
                           if h['seq']==case['seq'])
         tip = TIPS[q['dim']] if case['pending'] or case['score']<80 else ''
         reason = case['reason']
+        if case.get('request_info'):
+            reason += '\n'+case['request_info']
         if case.get('review_flags'):
             reason += '\n复核触发条件 · '+case['review_flags']
         expected = q['expected']
@@ -154,7 +158,7 @@ def excel(records,header=7):
             if isinstance(value,(float,int)):
                 sheet.append(f'<c t="n"><v>{value}</v></c>')
             else:
-                text=clean(str(value)[:32000] if value is not None else None)
+                text=clean((str(value) if len(str(value))<=32000 else str(value)[:31900]+'…（超长内容请查看 JSON 原文）') if value is not None else None)
                 sheet.append(f'<c t="inlineStr"><is><t xml:space="preserve">{text}</t></is></c>')
         sheet.append('</row>')
     sheet.append(f'</sheetData><autoFilter ref="A{header}:{last}{i}"/></worksheet>')

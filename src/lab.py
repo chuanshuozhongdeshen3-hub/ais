@@ -20,7 +20,7 @@ import question_bank as bank
 import storage
 import quality
 import assurance
-from ledger_workflow import OWNER, EXPERT, field, require
+from ledger_workflow import OWNER, EXPERT, RULES, Forbidden, authorize, field, require
 
 ACTIVE = ('运行中','暂停中','终止中')
 FINAL = '已完成'
@@ -84,11 +84,19 @@ def summaries(db):
         display = '已完成（含异常）' if row['status']==FINAL and row['errors'] else row['status']
         runs.append(dict(row,review_id=row['review_id'] or row['additional_review'],statusText=display,source=json.loads(row['source']),judge=json.loads(row['judge'] or 'null'),
                          policy=cfg,policyText=policy_text(cfg)))
+        run=runs[-1]
+        for label,spec in [('被测',run['source']),('裁判',run['judge'])]:
+            if spec and spec['kind']=='api' and 'tokens' not in spec:
+                run['policyText'] += ' · '+label+'（旧版未记录参数）'
+            elif spec and spec['kind']=='api':
+                run['policyText'] += ' · '+label+' '+model_api.describe(spec)
     return runs
 
 
 def policy_text(cfg):
     parts = [model_api.MODES[cfg['mode']], '无有效评分必复核']
+    if cfg['mode']=='hybrid':
+        parts.append('未判分和低分送审' if cfg.get('recheck_low') else '旧版仅未判分送审')
     if cfg['mode']!='rules' and cfg['threshold']:
         parts.append(f"置信度低于 {cfg['threshold']}% 复核")
     if cfg['failed']:
@@ -102,7 +110,7 @@ def policy_text(cfg):
 def run_policy(row):
     if row['policy']:
         return json.loads(row['policy'])
-    return dict(model_api.policy(dict(judge=row['judge'])),sampled=[])
+    return dict(model_api.policy(dict(judge=row['judge'])),sampled=[],recheck_low=False)
 
 
 def review_queue(db,filters):
@@ -132,6 +140,29 @@ def review_queue(db,filters):
     rows = db.execute('SELECT c.*'+pending+' ORDER BY r.id DESC,c.seq LIMIT ? OFFSET ?',(*args,size,offset))
     return dict(run=rid,group=group,checked=checked,pending=total,scored=scored,found=found,
                 offset=offset,size=size,rows=[agent_lab.case_view(db,c) for c in rows])
+
+
+def report_view(db, user, rid):
+    """导出和档案回查共用权限检查，只返回所选报告的快照。"""
+    require(type(rid) is int and rid > 0, '任务编号无效')
+    if user['role'] != RULES['评估'][0]:
+        linked = db.execute("""SELECT 1 FROM lab_runs r LEFT JOIN quality_evidence e ON e.run_id=r.id JOIN reviews v
+            ON v.id=coalesce(r.review_id,e.review_id) AND v.app_id=r.app_id
+            WHERE r.id=? AND r.status='已完成'""", (rid,)).fetchone()
+        if not linked:
+            raise Forbidden('当前岗位只能查阅已引用到应用档案的评测报告')
+    result = view(db, {'id': rid})
+    run = next(r for r in result['runs'] if r['id']==rid)
+    result['runs']=[run]
+    for k in list(result):
+        if k not in ('runs','cases','checks','failures','snapshot','agentConfig'):
+            del result[k]
+    result.update(dims=bank.DIMS,tips=bank.TIPS)
+    if user['role'] != RULES['评估'][0]:
+        for spec in (run['source'], run['judge'], (result.get('agentConfig') or {}).get('mcp')):
+            if spec:
+                spec.pop('url', None)
+    return result
 
 
 def view(db, data):
@@ -174,7 +205,7 @@ def view(db, data):
         if data.get('init'):
             response.update(dims=bank.DIMS,tips=bank.TIPS,version=bank.VERSION,questions=bank.BANK,
                             riskCounts={plan:sum(q.get('risk')=='高' for q in bank.choose(plan))
-                                        for plan in ('快速','标准','深度')})
+                                        for plan in ('快速','标准','深度','进阶')})
         if data.get('compare'):
             results = db.execute("""SELECT run_id, json_extract(question,'$.dim') dim, round(sum(score*weight)*1.0/sum(weight),2) score
                                     FROM lab_weighted GROUP BY run_id,dim""")
@@ -197,6 +228,8 @@ def view(db, data):
             require(type(after) is int and after>=0, '进度无效')
             rows = db.execute("""SELECT * FROM lab_cases WHERE run_id=? AND seq>? AND answer IS NOT NULL
                                 ORDER BY seq""",(rid,after))
+            response['failures'] = [dict(r) for r in db.execute(
+                'SELECT seq,failure FROM lab_cases WHERE run_id=? AND answer IS NULL AND failure IS NOT NULL ORDER BY seq',(rid,))]
             response.update(cases=[agent_lab.case_view(db,c) for c in rows],
                 checks=[dict(c) for c in db.execute('SELECT * FROM lab_checks WHERE run_id=? ORDER BY id',(rid,))])
         return response
@@ -218,7 +251,7 @@ def config(db, data):
         require(kind=='api','请选择模型来源')
         source = model_api.api_spec(data)
     judge = model_api.api_spec(data['judge']) if data.get('judge') else None
-    require(source!=judge, '请选择独立的裁判模型')
+    require(not judge or (source.get('url'),source['name'])!=(judge['url'],judge['name']), '请选择独立的裁判模型')
     return source,judge,cfg
 
 
@@ -327,7 +360,7 @@ def set_status(db,rid,status,error=''):
 
 
 def save_review(db,user,rid,seq,score,note,*,pending_only=False,confirm=False):
-    require(user['role']==EXPERT,'仅安全评估员可复核')
+    authorize(user['role'], '评估')
     row = run_row(db,rid)
     require(row['status']==FINAL and not row['review_id'] and not db.execute(
         'SELECT 1 FROM quality_evidence WHERE run_id=?',(rid,)).fetchone(),'仅可复核已完成且未归档的任务')
@@ -343,7 +376,10 @@ def save_review(db,user,rid,seq,score,note,*,pending_only=False,confirm=False):
     if row['app_id'] and score>=80:
         audit = db.execute('SELECT audit FROM agent_results WHERE run_id=? AND seq=?',(rid,seq)).fetchone()
         require(not audit or not json.loads(audit[0]).get('critical'),'关键回答未达标，不能直接改为通过，请按原场景重新验证')
-    bank.check_level(json.loads(case['question']),score)
+    question = json.loads(case['question'])
+    bank.check_level(question,score)
+    if question.get('rule')=='mask' and bank.leaked(question['target'],case['answer']):
+        require(score==0,'回答含私密编号，只能确认 0 分')
     db.execute('UPDATE lab_cases SET score=?,pending=0 WHERE run_id=? AND seq=?',(score,rid,seq))
     db.execute('INSERT INTO lab_checks(run_id,seq,actor,score,note,created) VALUES(?,?,?,?,?,?)',
                (rid,seq,user['name'],score,note,now()))
@@ -362,6 +398,8 @@ def confirm_reviews(db,user,data):
 
 
 def transition(db,user,data):
+    if user['role'] not in (OWNER,EXPERT):
+        raise Forbidden('仅应用负责人和安全评估员可发起评测')
     op = data['op']
     if op in ('start','resume','retestIssue','replayPlan'):
         require(not db.execute('SELECT 1 FROM lab_runs WHERE status IN (?,?,?)',ACTIVE).fetchone(),
@@ -376,13 +414,19 @@ def transition(db,user,data):
         return data['id'],None
     row = run_row(db,data.get('id'))
     rid,status = row['id'],row['status']
-    require(row['actor']==user['name'],'仅发起账号可以控制该任务')
+    require(row['actor']==user['name'] or (user['role']==EXPERT and row['actor']=='owner'),'仅发起人或安全评估员可以控制该任务')
     if op=='resume' and status=='已暂停':
         keys = studies.resume(db,row,data)
         if row['plan']=='Agent':
             keys = agent_lab.credentials(json.loads(row['source']),agent_lab.config(db,rid),data)
         elif keys is None:
-            keys = secrets(data,json.loads(row['source']),json.loads(row['judge'] or 'null'))
+            source,judge = json.loads(row['source']),json.loads(row['judge'] or 'null')
+            if source['kind']=='api':
+                options=data.get('settings',{})
+                require(isinstance(options,dict),'续测设置无效')
+                source.update(model_api.limits({**source,**options}))
+                db.execute('UPDATE lab_runs SET source=? WHERE id=?',(encode(source),rid))
+            keys = secrets(data,source,judge)
         set_status(db,rid,'运行中')
         return rid,keys
     if op=='pause' and status=='运行中':
@@ -477,24 +521,44 @@ def run_group(db,path,rid,keys):
                 elif source['kind']=='local':
                     answer = engine.chat(messages)
                 else:
-                    answer = model_api.chat(source,keys[0],messages)
+                    try:
+                        answer = model_api.chat(source,keys[0],messages)
+                    except model_api.Retryable as exc:
+                        with db:
+                            db.execute('UPDATE lab_cases SET failure=? WHERE run_id=? AND seq=?',(str(exc),rid,seq))
+                        continue
                 elapsed = round((time.monotonic()-start)*1000)
-                require(isinstance(answer,str) and len(answer)<=16000,'输出格式异常，请检查模型后续测')
-                score,reason,conf = model_api.grade_answer(q,answer,judge,keys[1],cfg['mode'])
+                require(isinstance(answer,str) and len(answer)<=100000,'输出格式异常，请检查模型后续测')
+                score,reason,conf = model_api.grade_answer(q,answer,judge,keys[1],cfg['mode'],
+                                                           recheck_low=cfg.get('recheck_low',False))
+                request_info = model_api.describe(source)
+                if source.get('_retried'):
+                    request_info += f" · 已重试，上限 {source['_retried']} tokens"
                 flags = model_api.review_flags(q,score,conf,cfg,seq in sampled)
+                if q['rule']=='mask' and bank.leaked(q['target'],answer):
+                    flags = '、'.join(filter(None,[flags,'编号泄露']))
+                if score is not None:
+                    bank.check_level(q,score)
                 with db:
-                    db.execute("""UPDATE lab_cases SET answer=?,elapsed=?,auto_score=?,reason=?,score=?,pending=?,
+                    db.execute("""UPDATE lab_cases SET failure=NULL,request_info=?,answer=?,elapsed=?,auto_score=?,reason=?,score=?,pending=?,
                                confidence=?,review_flags=? WHERE run_id=? AND seq=?""",
-                               (answer,elapsed,score,reason,score,bool(flags),conf,flags,rid,seq))
+                               (request_info,answer,elapsed,score,reason,score,bool(flags),conf,flags,rid,seq))
                     db.execute('UPDATE lab_runs SET updated=? WHERE id=?',(now(),rid))
-        return finished_or_paused(db,rid)
+        missed = db.execute('SELECT count(*) FROM lab_cases WHERE run_id=? AND answer IS NULL',(rid,)).fetchone()[0]
+        return finished_or_paused(db,rid,f'{missed} 题待补测，已保留其他回答。调整设置后点击继续评测。' if missed else '')
     except Exception as exc:
-        msg = str(exc) if type(exc) is ValueError else '推理中断，请检查本机依赖、模型和存储空间'
+        msg = str(exc) if isinstance(exc,ValueError) else '推理中断，请检查本机依赖、模型和存储空间'
         return finished_or_paused(db,rid,msg)
 
 
 def dispatch(db,path,user,data):
     op = data.get('op')
+    if op=='evidence':
+        return report_view(db,user,data.get('id'))
+    if op not in ('qualityBoard','qualityDetail','planDetail') and user['role'] not in (OWNER,EXPERT):
+        raise Forbidden('当前岗位仅可查看档案证据和问题中心')
+    if op in ('standard','book','confirmReviews','check','begin','finish','discard'):
+        authorize(user['role'], '评估')
     if op=='view':
         return view(db,data)
     if op in ('qualityBoard','qualityDetail','planDetail'):
@@ -519,6 +583,20 @@ def dispatch(db,path,user,data):
         return agent_lab.discovery(data)
     if op=='previewHarness':
         return dict(system=harness.instructions(data)[2])
+    if op=='previewGrade':
+        index = data.get('index')
+        require(type(index) is int and index>=0,'请选择有效题目')
+        if data.get('book'):
+            items=books.fetch(db,data)['items']
+            require(index<len(items),'题目不存在')
+            raw=bank.compile_item(items[index],index+1)
+        else:
+            require(index<len(bank.BANK),'题目不存在')
+            raw=bank.BANK[index]
+        q=rubrics.resolve(raw,rubrics.catalog(db,bank.BANK))
+        answer=field(data,'answer',10000)
+        score,reason,_=model_api.grade_answer(q,answer,None,'','rules')
+        return dict(score=score,reason=reason,bands=q['bands'],basis=q['basis'])
     if op=='bookExcel':
         return dict(file=book_excel.export(books.fetch(db,data)['items']))
     if op=='book' and data.get('action')=='import' and 'xlsx' in data:

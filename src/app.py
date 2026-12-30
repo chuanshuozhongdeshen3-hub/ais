@@ -18,7 +18,7 @@ import local_models
 import storage
 import quality
 from scoring import DIMENSIONS, WEIGHTS, PASS_SCORE, is_passed
-from ledger_workflow import ROLES, RULES, change, require
+from ledger_workflow import ROLES, RULES, Forbidden, authorize, change, require
 
 ASSETS = Path(__file__).resolve().parent
 HOME = Path(sys.executable).parent if getattr(sys, 'frozen', False) else ASSETS
@@ -100,7 +100,11 @@ class Handler(BaseHTTPRequestHandler):
             if report:
                 rid,ext=int(report[1]),report[2]
                 try:
-                    if ext=='study.xlsx':
+                    if user['role'] not in ROLES[:2]:
+                        if ext in ('study.xlsx','pair.xlsx'):
+                            raise Forbidden('当前岗位不能导出实验')
+                        view=lab.report_view(db,user,rid)
+                    elif ext=='study.xlsx':
                         view=lab.view(db,dict(studyId=rid))
                         require(view['analysis'],'实验还未完成')
                     elif ext=='pair.xlsx':
@@ -109,6 +113,8 @@ class Handler(BaseHTTPRequestHandler):
                     else:
                         view=lab.view(db,dict(id=rid))
                     run=next(r for r in view['runs'] if r['id']==rid)
+                except Forbidden as exc:
+                    return self.reply({'error':str(exc)},403)
                 except (ValueError,StopIteration):
                     return self.reply({},404)
                 row=db.execute('SELECT name,version FROM apps WHERE id=?',(run['app_id'],)).fetchone()
@@ -141,7 +147,8 @@ class Handler(BaseHTTPRequestHandler):
                 user=accounts.current(db,self.session_token())
                 if not user:
                     return self.reply({'error':'请重新登录'},401)
-                require(user['role'] in ROLES[:2] and self.headers.get('X-Operator')==user['name'],'当前岗位不能导入模型')
+                authorize(user['role'], '评估')
+                require(self.headers.get('X-Operator')==user['name'],'当前账号已变更，请刷新后操作')
                 self.connection.settimeout(120)
                 local_models.upload(DB.parent,user['name'],upload[1],upload[2],size,self.rfile)
                 return self.reply({'ok':True})
@@ -177,6 +184,8 @@ class Handler(BaseHTTPRequestHandler):
                     else:
                         result={'id':change(db,dict(data,role=user['role']),actor=user['name'])}
             self.reply(result,headers=headers)
+        except Forbidden as exc:
+            self.reply({'error':str(exc)},403)
         except sqlite3.IntegrityError:
             self.reply({'error':'应用名称与版本组合或备案编号已存在'},409)
         except (ValueError,TypeError,sqlite3.ProgrammingError,OverflowError,RecursionError) as e:

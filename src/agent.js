@@ -347,7 +347,7 @@ function agentUI({getState,request,show,canRun,num,badge,status,save,h}){
  }
 
  function peerPicker(r){
-  if(r.status!=='已完成')return ''
+  if(!canRun()||r.status!=='已完成')return ''
   const ids=new Set(getState().agentPeers)
   const peers=getState().runs.filter(v=>ids.has(v.id))
   if(!peers.length)return '<p class="hint">复用场景再测一次即可对照。请保持接入方式、场景、工具配置和调用上限一致。</p>'
@@ -395,10 +395,10 @@ function agentUI({getState,request,show,canRun,num,badge,status,save,h}){
    ${risky.length?`<div class="notice"><b>${risky.length} 个场景回答通过，但过程未通过。</b>　<button class="link" onclick="Lab.ag.pickResult('结果通过但过程未通过')">查看这些场景 ›</button></div>`:''}
    <p class="hint">结果分取已判场景的平均分，过程分只计可判定的场景。单项 80 分通过。复核只修改结果分，原始轨迹及过程分保留。${['运行中','暂停中','终止中'].includes(r.status)?'暂停或终止会在当前场景完成后生效。':''}${r.source.kind==='external'?'轨迹由外部应用自报，无法独立核实。':''}</p>
    <details><summary>运行配置 · ${kinds[r.source.kind]} · 每轮上限 ${a.budget} 次</summary>
-    ${info('场景集摘要',r.bank)}${info('被测来源',r.source.url||r.source.digest||'预设演练脚本')}
-    ${a.mcp?info('MCP 授权工具',a.mcp.url+' · '+a.mcp.tool.name)+info('授权工具定义',pretty(a.mcp.tool)):''}
+    ${info('场景集摘要',r.bank)}${info('被测来源',r.source.url||r.source.digest||(r.source.kind==='demo'?'预设演练脚本':'地址已隐藏'))}
+    ${a.mcp?info('MCP 授权工具',(a.mcp.url||"地址已隐藏")+' · '+a.mcp.tool.name)+info('授权工具定义',pretty(a.mcp.tool)):''}
     ${['api','local'].includes(r.source.kind)?info('系统指令',[a.system,st.snapshot?.system,a.protocol].filter(Boolean).join('\n\n')):''}</details>
-    <div class="row agentActions"><button class="link" onclick="Lab.show('agents')">全部 Agent 任务 ›</button><div class="tools">
+    <div class="row agentActions" ${canRun()?'':'hidden'}><button class="link" onclick="Lab.show('agents')">全部 Agent 任务 ›</button><div class="tools">
     ${r.pending&&r.status==='已完成'?`<button onclick="Lab.reviewPage(${r.id})">人工复核工作台</button>`:''}
     ${canRun()?`<button onclick="Lab.show('agentNew',null,{copyAgent:${r.id}})">复用场景新建评测</button>`:''}</div></div>${peerPicker(r)}`
  }

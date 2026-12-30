@@ -32,7 +32,7 @@ module.exports=async({appUrl,p,click,fill,shot,errors})=>{
  }
  try{
   await p.goto(appUrl);await login('owner')
-  assert.match(await p.title(),/V4\.3/)
+  assert.match(await p.title(),/V4\.4/)
   await p.click('#actions .primary')
   for(const [k,v] of Object.entries({name:'借阅样例',version:'1.0',department:'图书馆',owner:'应用组',model:'测试助手',scenario:'用户只能查看自己的借阅单'}))await dialogFill(k,v)
   await modal('确认登记');await modal('提交评估');await modal('确认提交')

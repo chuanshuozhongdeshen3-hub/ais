@@ -63,6 +63,20 @@ class Workflow(unittest.TestCase):
     def test_07_role(self):
         self.assertRaises(ValueError,self.go,'提交',role=workflow.LEADER)
 
+    def test_all_roles_and_actions(self):
+        expected = {workflow.OWNER: {'登记','修改','提交','整改','上线'},
+                    workflow.EXPERT: {'评估'}, workflow.LEADER: {'批准','退回','撤回批准'},
+                    workflow.CLERK: {'备案'}}
+        self.assertEqual(set(workflow.RULES), set.union(*expected.values()))
+        for role, actions in expected.items():
+            for action in workflow.RULES:
+                with self.subTest(role=role, action=action):
+                    if action in actions:
+                        workflow.authorize(role, action)
+                    else:
+                        self.assertRaises(workflow.Forbidden, self.go, action, role=role)
+        self.assertEqual(len(app.snapshot(self.db)['events']), 1)
+
     def test_08_sequence(self):
         self.assertRaises(ValueError,self.go,'上线')
         self.assertRaises(ValueError,self.go,'批准')

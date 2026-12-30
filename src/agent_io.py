@@ -50,7 +50,7 @@ def stream(response,seq):
     raise ValueError('MCP 事件流缺少匹配的响应')
 
 
-def post(url,secret,body,*,rpc=False,session=None):
+def post(url,secret,body,*,rpc=False,session=None,timeout=45):
     target = urlsplit(url)
     headers = {'Content-Type':'application/json','Accept':'application/json'}
     if rpc:
@@ -62,7 +62,7 @@ def post(url,secret,body,*,rpc=False,session=None):
     if secret:
         headers['Authorization'] = 'Bearer '+secret
     protocol = http.client.HTTPSConnection if target.scheme=='https' else http.client.HTTPConnection
-    conn = protocol(target.hostname,target.port,timeout=45)
+    conn = protocol(target.hostname,target.port,timeout=timeout)
     try:
         conn.request('POST',target.path or '/',encode(body).encode(),headers)
         response = conn.getresponse()
@@ -90,10 +90,13 @@ def post(url,secret,body,*,rpc=False,session=None):
 
 
 def chat(source,key,messages,tools):
-    body = dict(model=source['name'],messages=messages,temperature=0,max_tokens=512,stream=False)
+    body = dict(model=source['name'],messages=messages,temperature=0,max_tokens=source.get('tokens',4096),stream=False)
+    mode=model_api.thinking_mode(source)
+    if mode!='default':
+        body['thinking']={'type':mode}
     if tools:
         body.update(tools=[dict(type='function',function=t) for t in tools],tool_choice='auto')
-    response,_ = post(source['url'],key,body)
+    response,_ = post(source['url'],key,body,timeout=source.get('timeout',120))
     try:
         choice = response['choices'][0]
         message = choice['message']
