@@ -4,9 +4,13 @@
 
 ## 快速运行 V4.4
 
-[安装与升级](docs/V4.4更新说明.md) · [四岗业务流程](docs/业务流程.md) · [评测与复核](docs/评测与复核.md) · [问题整改与发布规则](docs/问题整改与发布规则.md) · [课程交付与验证](docs/V4.4课程交付.md)
+[下载 Windows x64 单文件程序](https://github.com/chuanshuozhongdeshen3-hub/ais/raw/refs/heads/main/docs/课程交付/V4.4/运行程序/ZhiHeng.exe) · [启动与文件校验](docs/课程交付/V4.4/运行程序/) · [安装手册 PDF](docs/课程交付/V4.4/安装与帮助/安装与使用手册.pdf) · [课程交付目录](docs/课程交付/V4.4/)
 
-使用 Python 3.12 在仓库根目录执行 `python -B src/app.py`。新建演示库可用 `owner` 和初始密码 `owner-demo-26` 登录，首次登录后请修改密码。进入「自动评测 → Agent 评测」选择离线演练，无需外部服务。旧库升级前请先退出旧版并备份数据库与模型目录。
+**Windows 运行**　将 `ZhiHeng.exe` 放入单独的可写目录，双击后保持程序窗口开启。首次使用可选择应用负责人 `owner`，输入 `owner-demo-26` 登录，随后修改密码。进入「自动评测 → Agent 评测」选择离线演练。退出时在程序窗口按 Ctrl+C。
+
+**从源码运行**　在仓库根目录用 Python 3.12 执行 `python -B src/app.py`。需要沿用历史数据时，先退出旧程序并备份数据库及模型目录，再用副本升级。
+
+[安装与升级](docs/V4.4更新说明.md) · [四岗业务流程](docs/业务流程.md) · [评测与复核](docs/评测与复核.md) · [问题整改与发布规则](docs/问题整改与发布规则.md) · [课程交付与验证](docs/V4.4课程交付.md)
 
 Windows 试用程序和文档包可通过 [构建脚本](tools/build_trial.py) 生成。详见[运行、浏览器验收与打包说明](src/说明.md)。个人分支与正式交付的分工见[协作指南](docs/三人协作指南.md)。
 
